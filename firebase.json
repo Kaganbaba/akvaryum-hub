@@ -1,0 +1,7 @@
+{
+  "firestore": {
+    "database": "(default)",
+    "rules": "yerel/firestore.rules",
+    "predeploy": "node araclar/kurallari-hazirla.mjs"
+  }
+}

@@ -1,0 +1,47 @@
+node_modules/
+dist/
+*.local
+*.log
+.DS_Store
+.vscode/
+
+# Gizli bilgiler
+.env
+.env.*
+!.env.example
+
+# Kişisel içerik asla depoya girmez
+yedekler/
+yedek/
+fotograflar/
+*.akvaryum
+*.zip
+*.jpg
+*.jpeg
+*.png
+*.heic
+*.heif
+*.webp
+*.avif
+*.gif
+!src/varlik/*.webp
+*.mp4
+*.mov
+*.db
+*.sqlite
+
+# Test çıktıları
+test-results/
+playwright-report/
+
+# Kişisel plan notları
+AKVARYUM_SITESI_PLAN.md
+CLAUDE.md
+
+# Admin e-postası ve ondan üretilen kural dosyası
+/yerel/
+.firebase/
+firebase-debug.log
+firestore-debug.log
+*service-account*.json
+*serviceAccount*.json

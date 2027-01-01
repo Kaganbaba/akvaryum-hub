@@ -1,0 +1,28 @@
+import { useEffect, useState } from 'react'
+import { tahminYaz } from '../alan/kurallar'
+import { anOnceYaz, belirsiz, gunOnceYaz, tarihSaatYaz, tarihYaz, type EsnekTarih } from '../alan/tarih'
+
+/** Açık sayfada sürelerin ilerlemesini sağlar: ilk dakikada saniyede bir, sonra yarım dakikada bir. */
+export function useSimdi(an?: string) {
+  const [simdi, setSimdi] = useState(Date.now)
+  const taze = !!an && simdi - Date.parse(an) < 60_000
+  useEffect(() => {
+    const z = setInterval(() => setSimdi(Date.now()), taze ? 1000 : 30_000)
+    return () => clearInterval(z)
+  }, [taze])
+  return simdi
+}
+
+/**
+ * "12 gün önce". Üzerine gelince ya da basınca tam tarih görünür.
+ * `an` saati bilinen, `tarih` yalnızca günü bilinen zamandır. `sabit`: başka bir düğmenin içindeyken basılmaz.
+ */
+export function Sure({ an, tarih, sabit }: { an?: string; tarih?: EsnekTarih; sabit?: boolean }) {
+  const simdi = useSimdi(an)
+  const [tamAcik, setTam] = useState(false)
+  if (!an && !tarih) return '-'
+  const sure = an ? anOnceYaz(an, simdi) : tahminYaz(gunOnceYaz(tarih!), belirsiz(tarih!))
+  const tam = an ? tarihSaatYaz(an) : tahminYaz(tarihYaz(tarih), tarih!.tahmini)
+  if (sabit) return <span title={tam}>{sure}</span>
+  return <button type="button" className="sure" title={tamAcik ? sure : tam} onClick={() => setTam(!tamAcik)}>{tamAcik ? tam : sure}</button>
+}

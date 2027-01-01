@@ -1,0 +1,233 @@
+import type { EsnekTarih } from './tarih'
+
+export interface Kayit {
+  id: string
+  olusturma: string
+  guncelleme: string
+  /** Doluysa kayıt çöp kutusundadır. */
+  silindi?: string
+}
+
+export interface Tahminli<T> {
+  deger: T
+  tahmini?: boolean
+}
+
+export interface FotoRef {
+  fotoId: string
+  tarih?: EsnekTarih
+  yapayZeka?: boolean
+  aciklama?: string
+}
+
+export interface Tur extends Kayit {
+  ad: string
+  cogul: string
+  sira: number
+}
+
+export type Cinsiyet = 'erkek' | 'disi'
+export type Evre = 'yetiskin' | 'genc' | 'yavru'
+
+/** Kartı olmayan, yalnızca adı bilinen akraba. */
+export interface DisBalik {
+  id: string
+  ad: string
+  vefat?: boolean
+  not?: string
+  tahmini?: boolean
+}
+
+export interface SaglikKaydi {
+  id: string
+  baslik: string
+  aciklama?: string
+  belirtiler?: string
+  belirtiBilinmiyor?: boolean
+  tedavi?: string
+  tedaviBilinmiyor?: boolean
+  baslangic?: EsnekTarih
+  iyilesme?: EsnekTarih
+  /** Hastalık sürüyorsa balık "Hasta" görünür. */
+  suruyor?: boolean
+  fotolar?: FotoRef[]
+}
+
+export interface Vefat {
+  tarih?: EsnekTarih
+  sebep?: Tahminli<string>
+  /** Sebep bir sağlık kaydıysa onun kimliği; adı `sebep` içinde de durur ki kayıt silinse de kalsın. */
+  saglikId?: string
+}
+
+export type Hat = 'standart' | 'ozel' | 'melez'
+
+/** Tek tek izlenen bir canlının kartı. Zorunlu alan yalnızca türdür. */
+export interface Kart extends Kayit {
+  turId: string
+  cesit?: string
+  ad?: string
+  cinsiyet?: Tahminli<Cinsiyet>
+  evre?: Evre
+  gelis?: 'alinma' | 'dogum'
+  /** Alınma ya da doğum tarihi; hangisi olduğunu `gelis` belirler. */
+  gelisTarihi?: EsnekTarih
+  nereden?: string
+  esId?: string
+  anneId?: Tahminli<string>
+  babaId?: Tahminli<string>
+  esAd?: DisBalik
+  anneAd?: DisBalik
+  babaAd?: DisBalik
+  yavruAdlari?: DisBalik[]
+  hat?: Hat
+  renkDesen?: string
+  /** Artık gösterilmez, eski kayıtlarda durur. */
+  ayirtEdici?: string
+  not?: string
+  /** Eski kısa notlar. Okunurken sağlık kaydına çevrilir (saglikKayitlari). */
+  saglik?: { tarih?: EsnekTarih; metin: string }[]
+  hastaliklar?: SaglikKaydi[]
+  gorsel?: FotoRef
+  /** Açık temada kart görselinin yerine geçer. Beyaz zeminle saklanır, sayfaya karışır. */
+  gorselAcik?: FotoRef
+  orijinal?: FotoRef
+  galeri?: FotoRef[]
+  yildiz?: boolean
+  vefat?: Vefat
+}
+
+/** Neon, karides gibi tek tek izlenmeyen canlılar. */
+export interface Grup extends Kayit {
+  turId: string
+  ad?: string
+  adet?: number
+  evre?: Evre
+  gorsel?: FotoRef
+  gelisTarihi?: EsnekTarih
+  sonSayim?: EsnekTarih
+  not?: string
+}
+
+export interface Bitki extends Kayit {
+  ad: string
+  bilimselAd?: string
+  gorsel?: FotoRef
+  eklenme?: EsnekTarih
+  konum?: 'on' | 'orta' | 'arka' | 'yuzen'
+  isik?: 'az' | 'orta' | 'cok'
+  hiz?: 'yavas' | 'orta' | 'hizli'
+  bakim?: string
+  durum?: 'iyi' | 'zayif' | 'yeni' | 'kaldirildi'
+}
+
+export type GunlukTuru =
+  | 'su' | 'temizlik' | 'olum' | 'yeni' | 'yavru' | 'dekor' | 'ekipman' | 'bitki' | 'saglik' | 'not'
+
+export interface GunlukKaydi extends Kayit {
+  tur: GunlukTuru
+  tarih: EsnekTarih
+  metin?: string
+  litre?: number
+  fotolar?: FotoRef[]
+  kartIds?: string[]
+  /** Vefat işleminin kendiliğinden eklediği kayıt. */
+  olumKartId?: string
+}
+
+export interface Duyuru extends Kayit {
+  baslik: string
+  metin?: string
+  kapak?: FotoRef
+  kartId?: string
+  sabit?: boolean
+}
+
+/** Akvaryumun hikâyesindeki önemli tarih. */
+export interface Olay extends Kayit {
+  tarih: EsnekTarih
+  baslik: string
+  metin?: string
+}
+
+export interface SiteAyarlari extends Kayit {
+  kapakTuru?: 'cizim' | 'foto'
+  kapakFoto?: FotoRef
+  kapakFotoAcik?: FotoRef
+  kapakCumlesi?: string
+  hikaye?: string
+  indirmeKapali?: boolean
+  /** Alt bilgide görünen ad ve kuruluş tarihi. */
+  sahip?: string
+  kurulus?: EsnekTarih
+}
+
+/** Bir kullanıcının gördüğü duyurular; kimliği kullanıcınınkidir. Yalnızca cihazda tutulur. */
+export interface Gorulen extends Kayit {
+  duyuruIds: string[]
+}
+
+export interface FotoBilgisi extends Kayit {
+  genislik: number
+  yukseklik: number
+  /** İki boyun toplam bayt sayısı; kullanılan alan bundan hesaplanır. */
+  boyut?: number
+}
+
+export interface Tablolar {
+  turler: Tur
+  kartlar: Kart
+  gruplar: Grup
+  bitkiler: Bitki
+  gunluk: GunlukKaydi
+  duyurular: Duyuru
+  olaylar: Olay
+  ayarlar: SiteAyarlari
+  gorulenler: Gorulen
+  fotolar: FotoBilgisi
+}
+export type TabloAdi = keyof Tablolar
+export const TABLOLAR: TabloAdi[] = [
+  'turler', 'kartlar', 'gruplar', 'bitkiler', 'gunluk', 'duyurular', 'olaylar', 'ayarlar', 'gorulenler', 'fotolar',
+]
+export type Veri = { [T in TabloAdi]: Tablolar[T][] }
+export type Degisiklik = { [T in TabloAdi]: { tablo: T; koy: Tablolar[T] } | { tablo: T; sil: string } }[TabloAdi]
+
+export const CINSIYET: Record<Cinsiyet, string> = { erkek: 'Erkek', disi: 'Dişi' }
+export const EVRE: Record<Evre, string> = { yetiskin: 'Yetişkin', genc: 'Genç', yavru: 'Yavru' }
+export const HAT: Record<Hat, string> = { standart: 'Standart', ozel: 'Özel tür', melez: 'Melez' }
+export const GELIS = { alinma: 'Alınma', dogum: 'Doğumla' }
+export const KONUM = { on: 'Ön', orta: 'Orta', arka: 'Arka', yuzen: 'Yüzen' }
+export const ISIK = { az: 'Az', orta: 'Orta', cok: 'Çok' }
+export const HIZ = { yavas: 'Yavaş', orta: 'Orta', hizli: 'Hızlı' }
+export const BITKI_DURUM = { iyi: 'Sağlıklı', yeni: 'Yeni dikildi', zayif: 'Zayıf', kaldirildi: 'Kaldırıldı' }
+export const GUNLUK_TURU: Record<GunlukTuru, string> = {
+  su: 'Su değişimi', temizlik: 'Temizlik', olum: 'Ölüm', yeni: 'Yeni gelen', yavru: 'Yavru',
+  dekor: 'Kum/dekor değişimi', ekipman: 'Ekipman', bitki: 'Bitki', saglik: 'Sağlık', not: 'Not',
+}
+
+export function yeniId() {
+  const b = crypto.getRandomValues(new Uint8Array(12))
+  return Array.from(b, (x) => (x % 36).toString(36)).join('') + Date.now().toString(36)
+}
+
+export function yeniKayit(): Kayit {
+  const simdi = new Date().toISOString()
+  return { id: yeniId(), olusturma: simdi, guncelleme: simdi }
+}
+
+export const bosVeri = (): Veri =>
+  Object.fromEntries(TABLOLAR.map((t) => [t, []])) as unknown as Veri
+
+/** Site boş açılır; hazır gelen tek şey bu listedir. */
+export function baslangicTurleri(): Tur[] {
+  const simdi = new Date().toISOString()
+  return [
+    ['lepistes', 'Lepistes', 'Lepistesler'],
+    ['karides', 'Karides', 'Karidesler'],
+    ['neon', 'Neon', 'Neonlar'],
+    ['copcu', 'Çöpçü', 'Çöpçüler'],
+    ['vatoz', 'Vatoz', 'Vatozlar'],
+    ['salyangoz', 'Salyangoz', 'Salyangozlar'],
+  ].map(([id, ad, cogul], sira) => ({ id, ad, cogul, sira, olusturma: simdi, guncelleme: simdi }))
+}

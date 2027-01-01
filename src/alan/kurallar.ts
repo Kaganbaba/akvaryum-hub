@@ -1,0 +1,301 @@
+import { aralikYaz, belirsiz, bugun, gunFarki, gunOnceYaz, isodan, kesinOnce, tarihYaz, type EsnekTarih } from './tarih'
+import type { Degisiklik, FotoRef, Grup, GunlukKaydi, Kart, Kayit, SaglikKaydi, SiteAyarlari, TabloAdi, Tur, Veri } from './tipler'
+import { CINSIYET } from './tipler'
+
+export const kucuk = (s: string) => s.toLocaleLowerCase('tr')
+export const turkceSirala = (a: string, b: string) => a.localeCompare(b, 'tr', { sensitivity: 'base', numeric: true })
+
+/** Boş alan her yerde "-" görünür. */
+export const goster = (deger: string | number | undefined | null) =>
+  deger === undefined || deger === null || String(deger).trim() === '' ? '-' : String(deger)
+
+export const tahminYaz = (deger: string | undefined, tahmini?: boolean) =>
+  goster(deger && tahmini ? `${deger} (Tahmini)` : deger)
+
+export const olumSebebi = (k: Kart) => {
+  const s = k.vefat?.sebep
+  return s?.deger.trim() ? tahminYaz(s.deger, s.tahmini) : 'Bilinmiyor'
+}
+
+// ---- Sağlık ----
+
+/** Balığın sağlık kayıtları. Eski kısa notlar bitmiş kayıt olarak görünür; kart ilk kaydedilince yeni biçimde saklanır. */
+export const saglikKayitlari = (k: Kart): SaglikKaydi[] =>
+  k.hastaliklar ?? (k.saglik ?? []).map((s, n) => {
+    const metin = s.metin.trim()
+    const kisa = metin.length <= 60 && !metin.includes('\n')
+    return { id: `eski-${n}`, baslik: kisa ? metin : `${metin.split('\n')[0].slice(0, 56).trim()}…`, aciklama: kisa ? undefined : metin, baslangic: s.tarih }
+  }).filter((s) => s.baslik)
+
+const sirali = <T,>(l: T[], tarih: (x: T) => EsnekTarih | undefined) =>
+  [...l].sort((a, b) => (tarih(a) && tarih(b) ? gunFarki(tarih(a)!, tarih(b)!) : Number(!!tarih(b)) - Number(!!tarih(a))))
+export const saglikSirasi = (l: SaglikKaydi[]) => sirali(l, (s) => s.baslangic)
+
+export const surenHastalik = (k: Kart) => saglikSirasi(saglikKayitlari(k).filter((s) => s.suruyor))[0] as SaglikKaydi | undefined
+export const saglikDurumu = (k: Kart) => (k.vefat ? 'Vefat etti' : surenHastalik(k) ? 'Hasta' : 'Sağlıklı')
+export const olumKaydi = (k: Kart) => (k.vefat?.saglikId ? saglikKayitlari(k).find((s) => s.id === k.vefat!.saglikId) : undefined)
+
+/** Kaydedilmeden önce: eski notlar taşınır, ölüm sebebi bağlı sağlık kaydıyla aynı adı taşır. */
+export function kartHazirla(k: Kart): Kart {
+  const hastaliklar = saglikKayitlari(k)
+  const y: Kart = { ...k, hastaliklar: hastaliklar.length ? hastaliklar : undefined, saglik: undefined }
+  if (k.vefat?.saglikId) {
+    const s = olumKaydi(k)
+    y.vefat = s ? { ...k.vefat, sebep: { ...k.vefat.sebep, deger: s.baslik } } : { ...k.vefat, saglikId: undefined }
+  }
+  return y
+}
+
+/** Çöp kutusundakiler çıkarılmış hâl. */
+export function etkinVeri(v: Veri): Veri {
+  return Object.fromEntries(Object.entries(v).map(([t, l]) => [t, (l as Kayit[]).filter((k) => !k.silindi)])) as unknown as Veri
+}
+
+export const kartAdi = (k: Kart | Grup, turler: Tur[]) =>
+  k.ad || ('cesit' in k && k.cesit) || turler.find((t) => t.id === k.turId)?.ad || 'Adsız'
+
+// ---- Sayım ----
+
+/** Yaşayan tekli kartlar + gruplardaki adetler. Hiç sayı girilmediyse undefined, yani "-". */
+export function turSayisi(v: Veri, turId: string): number | undefined {
+  const kartlar = v.kartlar.filter((k) => k.turId === turId && !k.silindi)
+  const adetler = v.gruplar.filter((g) => g.turId === turId && !g.silindi && g.adet !== undefined)
+  if (!kartlar.length && !adetler.length) return undefined
+  return kartlar.filter((k) => !k.vefat).length + adetler.reduce((t, g) => t + g.adet!, 0)
+}
+
+export function toplamCanli(v: Veri): number | undefined {
+  const sayilar = v.turler.filter((t) => !t.silindi).map((t) => turSayisi(v, t.id)).filter((s) => s !== undefined)
+  return sayilar.length ? sayilar.reduce((a, b) => a + b, 0) : undefined
+}
+
+export interface YetiskinOzeti {
+  yetiskin?: number
+  erkek?: number
+  disi?: number
+  genc?: number
+  yavru?: number
+}
+
+/** Ana Sayfa'daki lepistes kutusu: evresi boş olan yetişkin sayılır. */
+export function yetiskinOzeti(v: Veri, turId: string): YetiskinOzeti {
+  if (turSayisi(v, turId) === undefined) return {}
+  const kartlar = v.kartlar.filter((k) => k.turId === turId && !k.silindi && !k.vefat)
+  const gruplar = v.gruplar.filter((g) => g.turId === turId && !g.silindi)
+  const evre = (e: string) =>
+    kartlar.filter((k) => (k.evre ?? 'yetiskin') === e).length +
+    gruplar.filter((g) => (g.evre ?? 'yetiskin') === e).reduce((t, g) => t + (g.adet ?? 0), 0)
+  const cins = (c: string) => kartlar.filter((k) => (k.evre ?? 'yetiskin') === 'yetiskin' && k.cinsiyet?.deger === c).length
+  return { yetiskin: evre('yetiskin'), genc: evre('genc'), yavru: evre('yavru'), erkek: cins('erkek'), disi: cins('disi') }
+}
+
+// ---- Aile ----
+
+/** Eş bağlantısını karşılıklı tutar: değişmesi gereken diğer kartları döndürür. */
+export function esleriDuzenle(kartlar: Kart[], yeni: Kart): Kart[] {
+  const degisen: Kart[] = []
+  for (const k of kartlar) {
+    if (k.id === yeni.id) continue
+    if (k.id === yeni.esId) {
+      if (k.esId !== yeni.id) degisen.push({ ...k, esId: yeni.id, esAd: undefined })
+    } else if (k.esId && (k.esId === yeni.id || k.esId === yeni.esId)) {
+      degisen.push({ ...k, esId: undefined })
+    }
+  }
+  return degisen
+}
+
+export const yavrulari = (kartlar: Kart[], id: string) =>
+  kartlar.filter((k) => !k.silindi && (k.anneId?.deger === id || k.babaId?.deger === id))
+
+/** Yavru, ebeveynin cinsiyetine göre onu annesi ya da babası olarak gösterir. */
+export const ebeveynAlani = (k: Kart) => (k.cinsiyet ? (k.cinsiyet.deger === 'disi' ? 'anneId' : 'babaId') : undefined)
+
+/** Ebeveynin formunda seçilen yavrulara göre değişmesi gereken kartlar. */
+export function yavrulariDuzenle(kartlar: Kart[], ebeveyn: Kart, idler: string[]): Kart[] {
+  const alan = ebeveynAlani(ebeveyn)
+  const simdiki = yavrulari(kartlar, ebeveyn.id).map((k) => k.id)
+  return kartlar.flatMap((k) => {
+    if (simdiki.includes(k.id) && !idler.includes(k.id))
+      return { ...k, anneId: k.anneId?.deger === ebeveyn.id ? undefined : k.anneId, babaId: k.babaId?.deger === ebeveyn.id ? undefined : k.babaId }
+    if (simdiki.includes(k.id) || !idler.includes(k.id)) return []
+    if (!alan) throw new Error('Kartı olan bir yavru seçmek için önce cinsiyetini seç.')
+    return { ...k, [alan]: { deger: ebeveyn.id }, [alan === 'anneId' ? 'anneAd' : 'babaAd']: undefined }
+  })
+}
+
+export function kartHatalari(kartlar: Kart[], kart: Kart): string[] {
+  const h: string[] = []
+  if (!kart.turId) h.push('Tür seçmelisin.')
+  const anne = kart.anneId?.deger
+  const baba = kart.babaId?.deger
+  if (kart.esId === kart.id) h.push('Bir balık kendi eşi olamaz.')
+  if (anne === kart.id || baba === kart.id) h.push('Bir balık kendi annesi ya da babası olamaz.')
+  else {
+    if (anne && anne === baba) h.push('Anne ve baba aynı balık olamaz.')
+    const bakilan = new Set<string>()
+    const sira = [anne, baba]
+    while (sira.length) {
+      const id = sira.pop()
+      if (!id || bakilan.has(id)) continue
+      if (id === kart.id) {
+        h.push('Bir balığın yavrusu ya da torunu aynı zamanda ebeveyni olamaz.')
+        break
+      }
+      bakilan.add(id)
+      const k = kartlar.find((x) => x.id === id)
+      sira.push(k?.anneId?.deger, k?.babaId?.deger)
+    }
+  }
+  if (kart.vefat?.tarih && kart.gelisTarihi && kesinOnce(kart.vefat.tarih, kart.gelisTarihi))
+    h.push(`Ölüm tarihi, ${kart.gelis === 'dogum' ? 'doğum' : 'geliş'} tarihinden önce olamaz.`)
+  for (const s of kart.hastaliklar ?? []) {
+    if (!s.baslik.trim()) h.push('Sağlık kaydına bir başlık yazmalısın.')
+    if (s.baslangic && s.iyilesme && kesinOnce(s.iyilesme, s.baslangic)) h.push(`${s.baslik}: iyileşme tarihi başlangıçtan önce olamaz.`)
+  }
+  return h
+}
+
+// ---- Geliş ve yaş ----
+
+const gelisTahmini = (k: Kart) => !!k.gelisTarihi && belirsiz(k.gelisTarihi)
+
+/** Kapaktaki süre satırı. Yalnızca yaşayan balıkta; alınanda geliş tarihi girildiyse. */
+export function gelisYazisi(k: Kart, simdi = bugun()) {
+  if (k.vefat) return undefined
+  if (k.gelis === 'dogum') return 'Akvaryumda doğdu'
+  if (!k.gelisTarihi || gunFarki(k.gelisTarihi, simdi) < 0) return undefined
+  return tahminYaz(`${gunOnceYaz(k.gelisTarihi, simdi)} geldi`, gelisTahmini(k))
+}
+
+/** Alınan balığın doğumu bilinmez, akvaryumdaki süresi sayılır. Ölen balıkta süre ölüm tarihinde durur. */
+export function yasBilgisi(k: Kart, simdi = bugun()): { ad: string; deger: string } {
+  const ad = k.gelis === 'dogum' ? 'Yaşı' : 'Akvaryum yaşı'
+  const bitis = k.vefat ? k.vefat.tarih : simdi
+  if (!k.gelisTarihi || !bitis) return { ad, deger: '-' }
+  const gun = gunFarki(k.gelisTarihi, bitis)
+  const tahmini = gelisTahmini(k) || (!!k.vefat && belirsiz(bitis))
+  if (gun < 0 && !tahmini) return { ad, deger: '-' }
+  return { ad, deger: tahminYaz(gun < 1 ? '1 günden az' : aralikYaz(k.gelisTarihi, bitis), tahmini) }
+}
+
+const YENI_GUN = 7
+/** İlk 7 gün: alınanda geliş gününden, doğanda kartın eklenme anından itibaren. */
+export function yeniMi(k: Kart, an = Date.now()) {
+  if (k.vefat) return false
+  if (k.gelis === 'dogum') return an - Date.parse(k.olusturma) < YENI_GUN * 864e5
+  if (!k.gelisTarihi || belirsiz(k.gelisTarihi)) return false
+  const gun = gunFarki(k.gelisTarihi, isodan(new Date(an).toISOString()))
+  return gun >= 0 && gun < YENI_GUN
+}
+
+// ---- Otomatik metinler ----
+
+export function olumMetni(k: Kart, turler: Tur[]) {
+  return `${kartAdi(k, turler)} vefat etti. Sebep: ${olumSebebi(k)}.`
+}
+
+const buyukBasla = (s: string) => s.charAt(0).toLocaleUpperCase('tr') + s.slice(1)
+
+/** "Yılan derisi desenli bir erkek lepistes." Boş alanlar cümleye girmez. */
+export function tanim(k: Kart, turler: Tur[]) {
+  const tur = kucuk(turler.find((t) => t.id === k.turId)?.ad ?? 'canlı')
+  const isim = [k.evre === 'yavru' && 'yavru', k.cinsiyet && kucuk(CINSIYET[k.cinsiyet.deger]), tur].filter(Boolean).join(' ')
+  const renk = k.renkDesen?.trim().replace(/[.\s]+$/, '')
+  // Sıfat gibi biten tanımlar cümleye katılır ("çizgili bir ..."), diğerleri ayrı yazılır.
+  if (renk && /l[iıuü]$/i.test(renk) && renk.length < 90) return `${buyukBasla(renk)} bir ${isim}.`
+  return `Bir ${isim}.${renk ? ` ${buyukBasla(renk)}.` : ''}`
+}
+
+export function katilimMetni(k: Kart, turler: Tur[]) {
+  const ad = k.ad || k.cesit
+  const tur = kucuk(turler.find((t) => t.id === k.turId)?.ad ?? 'canlı')
+  return {
+    baslik: ad ? `Akvaryuma yeni bir üye katıldı: ${ad}` : `Akvaryuma yeni bir ${tur} katıldı`,
+    metin: tanim(k, turler),
+  }
+}
+
+export function grupMetni(g: Grup, turler: Tur[]) {
+  const tur = kucuk(turler.find((t) => t.id === g.turId)?.ad ?? 'canlı')
+  const kim = g.adet ? `${g.adet} ${tur}` : `yeni ${tur}`
+  return { baslik: g.ad ? `Akvaryuma yeni bir grup katıldı: ${g.ad}` : `Akvaryuma ${kim} katıldı`, metin: g.ad ? `${buyukBasla(kim)}.` : '' }
+}
+
+export const ayrilisMetni = (ad: string) => ({ baslik: `Akvaryumdan ayrıldı: ${ad}`, metin: `${ad} artık akvaryumda değil.` })
+
+export function cogulYap(ad: string) {
+  const sonUnlu = kucuk(ad).match(/[aeıioöuü](?!.*[aeıioöuü])/)?.[0]
+  return ad + (sonUnlu && 'aıou'.includes(sonUnlu) ? 'lar' : 'ler')
+}
+
+// ---- Fotoğraf ve çöp kutusu ----
+
+export function kayittakiFotolar(k: object): string[] {
+  const x = k as Partial<Kart & GunlukKaydi & SiteAyarlari & { kapak: FotoRef }>
+  return [x.gorsel, x.gorselAcik, x.orijinal, x.kapak, x.kapakFoto, x.kapakFotoAcik, ...(x.galeri ?? []), ...(x.fotolar ?? []), ...(x.hastaliklar ?? []).flatMap((s) => s.fotolar ?? [])].flatMap((f) => f?.fotoId ?? [])
+}
+
+export function kullanilanFotolar(v: Veri) {
+  const s = new Set<string>()
+  for (const [t, l] of Object.entries(v)) if (t !== 'fotolar') for (const k of l) kayittakiFotolar(k).forEach((f) => s.add(f))
+  return s
+}
+
+/** Ücretsiz Firestore alanı. */
+export const ALAN_SINIRI = 1024 ** 3
+/** Kullanılan alanın yaklaşık bayt sayısı. Firestore kayıtların yanında dizin de tuttuğu için yazılar iki kat sayılır. */
+export const kullanilanAlan = (v: Veri) =>
+  v.fotolar.reduce((t, f) => t + (f.boyut ?? 0), 0) + new TextEncoder().encode(JSON.stringify(v)).length * 2
+
+export const alanYaz = (bayt: number) => {
+  const mb = bayt / 1024 ** 2
+  return mb < 1 ? '1 MB’tan az' : `yaklaşık ${Math.round(mb).toLocaleString('tr')} MB`
+}
+
+export const COP_SURESI_GUN = 30
+export const copKalanGun = (silindi: string, simdi = Date.now()) =>
+  Math.ceil(COP_SURESI_GUN - (simdi - new Date(silindi).getTime()) / 864e5)
+
+/** Kaydı tamamen siler ve ona giden bağlantıları temizler. */
+export function kaliciSilme(v: Veri, tablo: TabloAdi, id: string): Degisiklik[] {
+  const d: Degisiklik[] = [{ tablo, sil: id } as Degisiklik]
+  if (tablo !== 'kartlar') return d
+  for (const k of v.kartlar) {
+    if (k.id === id || ![k.esId, k.anneId?.deger, k.babaId?.deger].includes(id)) continue
+    d.push({
+      tablo: 'kartlar',
+      koy: {
+        ...k,
+        esId: k.esId === id ? undefined : k.esId,
+        anneId: k.anneId?.deger === id ? undefined : k.anneId,
+        babaId: k.babaId?.deger === id ? undefined : k.babaId,
+      },
+    })
+  }
+  for (const g of v.gunluk)
+    if (g.kartIds?.includes(id) || g.olumKartId === id)
+      d.push({ tablo: 'gunluk', koy: { ...g, kartIds: g.kartIds?.filter((x) => x !== id), olumKartId: g.olumKartId === id ? undefined : g.olumKartId } })
+  for (const y of v.duyurular) if (y.kartId === id) d.push({ tablo: 'duyurular', koy: { ...y, kartId: undefined } })
+  return d
+}
+
+/** İndirilen dosyanın adı: Elektro-Blue_12-Mayis-2026.jpg */
+export function dosyaAdi(ad: string, tarih?: EsnekTarih, ek = '') {
+  const harf: Record<string, string> = { ğ: 'g', ü: 'u', ş: 's', ı: 'i', ö: 'o', ç: 'c', Ğ: 'G', Ü: 'U', Ş: 'S', İ: 'I', Ö: 'O', Ç: 'C' }
+  const temiz = (s: string) => s.replace(/[ğüşıöçĞÜŞİÖÇ]/g, (h) => harf[h]).replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-|-$/g, '')
+  return [ad, tarihYaz(tarih), ek].filter(Boolean).map((s) => temiz(s!)).filter(Boolean).join('_') + '.jpg'
+}
+
+/** Yazılan değişiklikleri bellekteki veriye işler. */
+export function degisiklikleriUygula(v: Veri, d: Degisiklik[]): Veri {
+  const yeni = { ...v } as Record<TabloAdi, Kayit[]>
+  for (const x of d) {
+    const id = 'sil' in x ? x.sil : x.koy.id
+    const liste = yeni[x.tablo]
+    const sira = liste.findIndex((k) => k.id === id)
+    if ('sil' in x) yeni[x.tablo] = liste.filter((k) => k.id !== id)
+    else yeni[x.tablo] = sira < 0 ? [...liste, x.koy] : liste.with(sira, x.koy)
+  }
+  return yeni as unknown as Veri
+}

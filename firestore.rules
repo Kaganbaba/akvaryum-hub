@@ -1,0 +1,155 @@
+rules_version = '2';
+
+// Her şey kapalıdır. Yalnızca aşağıda açıkça izin verilenler açılır.
+// Ana adminin e-postası bu dosyada durmaz; yüklenirken yerel/admin.json'dan eklenir.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---- Kim? ----
+
+    function anaEposta() {
+      return '__ANA_ADMIN__';
+    }
+
+    // E-postası doğrulanmış hesap. Google ile ilk giriş e-postayı doğrular; başkasının
+    // e-postasıyla şifreli hesap açan kişi onu doğrulayamaz, bu yüzden hiçbir yere giremez.
+    function dogrulanmis() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.firebase.sign_in_provider in ['google.com', 'password'];
+    }
+
+    function eposta() {
+      return request.auth.token.email.lower();
+    }
+
+    function anaAdmin() {
+      return dogrulanmis() && eposta() == anaEposta();
+    }
+
+    function kaydim() {
+      return /databases/$(database)/documents/izinliler/$(eposta());
+    }
+
+    function izinli() {
+      return anaAdmin() || (dogrulanmis() && exists(kaydim()));
+    }
+
+    function admin() {
+      return anaAdmin() || (dogrulanmis() && get(kaydim()).data.rol == 'admin');
+    }
+
+    // ---- İzinli kişiler: belge kimliği küçük harfli e-postadır ----
+
+    match /izinliler/{kisi} {
+      // Listede olmayan kişinin belgesi yoktur, bu yüzden bunu da okuyamaz.
+      allow get: if admin() || (dogrulanmis() && kisi == eposta() && resource != null);
+      allow list: if admin();
+
+      allow create: if anaKaydi() || uyeEkleme();
+      allow update: if girisYazma() || rolDegistirme() || yanlisUyelikSilme();
+      allow delete: if admin() && baskasi();
+
+      // Ana admine ve kişinin kendi kaydına dokunulamaz.
+      function baskasi() {
+        return kisi != anaEposta() && kisi != eposta();
+      }
+
+      // Ana admin ilk girişinde kendi kaydını oluşturur.
+      function anaKaydi() {
+        return anaAdmin()
+          && kisi == anaEposta()
+          && request.resource.data.keys().hasOnly(['eposta', 'rol', 'ana', 'ad', 'uyelik', 'sonGiris'])
+          && request.resource.data.eposta == kisi
+          && request.resource.data.rol == 'admin'
+          && request.resource.data.ana == true
+          && request.resource.data.ad is string
+          && request.resource.data.ad.size() <= 100
+          && request.resource.data.uyelik == request.time
+          && request.resource.data.sonGiris == request.time;
+      }
+
+      // Yeni eklenen herkes üyedir. Üyelik tarihi yazılamaz, ilk girişte başlar.
+      function uyeEkleme() {
+        return admin()
+          && baskasi()
+          && kisi.size() <= 200
+          && kisi.matches('[a-z0-9._%+-]+@[a-z0-9.-]+[.][a-z]{2,}')
+          && request.resource.data.keys().hasOnly(['eposta', 'rol', 'renk'])
+          && request.resource.data.eposta == kisi
+          && request.resource.data.rol == 'uye'
+          && request.resource.data.renk is int
+          && request.resource.data.renk >= 0
+          && request.resource.data.renk < 12;
+      }
+
+      // Kişi kendi kaydında yalnızca adını ve son girişini, saatte en fazla bir kez yazar.
+      // Üyelik tarihi yalnızca ilk girişte ve sunucu saatiyle yazılır, sonra değişmez.
+      function girisYazma() {
+        return dogrulanmis()
+          && kisi == eposta()
+          && request.resource.data.ad is string
+          && request.resource.data.ad.size() <= 100
+          && request.resource.data.sonGiris == request.time
+          && ('sonGiris' in resource.data
+            ? request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ad', 'sonGiris'])
+              && request.time >= resource.data.sonGiris + duration.value(1, 'h')
+            : request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ad', 'sonGiris', 'uyelik'])
+              && request.resource.data.uyelik == request.time);
+      }
+
+      // Henüz girmemiş kişide eskiden kalan üyelik tarihi yalnızca silinebilir.
+      function yanlisUyelikSilme() {
+        return admin()
+          && baskasi()
+          && !('sonGiris' in resource.data)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['uyelik'])
+          && !('uyelik' in request.resource.data);
+      }
+
+      function rolDegistirme() {
+        return admin()
+          && baskasi()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['rol'])
+          && request.resource.data.rol in ['uye', 'admin'];
+      }
+    }
+
+    // ---- İçerik: izinliler okur, admin yazar ----
+
+    match /{tablo}/{id} {
+      function icerik() {
+        return tablo in ['turler', 'kartlar', 'gruplar', 'bitkiler', 'gunluk', 'duyurular', 'olaylar', 'ayarlar', 'fotolar'];
+      }
+      allow read: if icerik() && izinli();
+      allow create, update: if icerik() && admin() && request.resource.data.id == id;
+      allow delete: if icerik() && admin();
+    }
+
+    // Fotoğraf dosyaları. Bir belge en fazla 1 MB olabilir, sınırlar bunun altındadır.
+    function fotoDosyasi(enFazla) {
+      return request.resource.data.keys().hasOnly(['tip', 'veri'])
+        && request.resource.data.tip == 'image/jpeg'
+        && request.resource.data.veri is bytes
+        && request.resource.data.veri.size() <= enFazla;
+    }
+
+    match /onizlemeler/{id} {
+      allow read: if izinli();
+      allow create, update: if admin() && fotoDosyasi(150000);
+      allow delete: if admin();
+    }
+
+    match /buyukler/{id} {
+      allow read: if izinli();
+      allow create, update: if admin() && fotoDosyasi(950000);
+      allow delete: if admin();
+    }
+
+    // Tabloların sürüm sayacı; silinmez.
+    match /durum/surum {
+      allow get: if izinli();
+      allow create, update: if admin();
+    }
+  }
+}
