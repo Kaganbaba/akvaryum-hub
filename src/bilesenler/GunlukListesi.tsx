@@ -1,5 +1,6 @@
 import { ArrowDown, ArrowUp, GripVertical } from 'lucide-react'
 import { useRef, useState, type DragEvent } from 'react'
+import { sayimBasligi } from '../alan/sayim'
 import { GUNLUK_TURU, type GunlukKaydi } from '../alan/tipler'
 import { useOturum } from '../giris/Oturum'
 import { useVeri } from '../veri/Baglam'
@@ -10,7 +11,7 @@ type Yon = 'ust' | 'alt'
 
 /** Bir ayın kayıtları. Admin günü belirsiz olanları bilgisayarda sürükler, telefonda düğmeyle taşır. */
 export function GunlukListesi({ kayitlar }: { kayitlar: GunlukKaydi[] }) {
-  const { i } = useVeri()
+  const { v, i } = useVeri()
   const { admin } = useOturum()
   const calistir = useCalistir()
   const [tasinan, setTasinan] = useState<string>()
@@ -35,7 +36,7 @@ export function GunlukListesi({ kayitlar }: { kayitlar: GunlukKaydi[] }) {
   return (
     <ul className="min-w-0">
       {kayitlar.map((g, n) => {
-        const ad = `${GUNLUK_TURU[g.tur]}${g.metin ? `, ${g.metin.slice(0, 40)}` : ''}`
+        const ad = `${g.tur === 'sayim' ? sayimBasligi(g, v.turler) : GUNLUK_TURU[g.tur]}${g.metin ? `, ${g.metin.slice(0, 40)}` : ''}`
         const yukari = kayitlar[n - 1] && { id: kayitlar[n - 1].id, yon: 'ust' as const }
         const asagi = kayitlar[n + 1] && { id: kayitlar[n + 1].id, yon: 'alt' as const }
         return (

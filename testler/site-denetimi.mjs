@@ -1355,6 +1355,145 @@ const bolumler = {
     await s.getByRole('main').getByText('Turuncu Köşe').waitFor()
   },
 
+  async sayim() {
+    const s = await ac({ en: 360, boy: 740, hasTouch: true, isMobile: true })
+    const cek = async (ad, tam) => { if (process.env.RESIM) { await s.waitForTimeout(350); await s.screenshot({ path: `${process.env.RESIM}/${ad}.png`, fullPage: tam }) } }
+    await s.goto(KOK + '/')
+    await doldur(s, {
+      gruplar: [
+        { id: 'k', turId: 'karides', ad: 'Sakura', alimlar: [{ id: 'a', adet: 24 }], sonSayim: { yil: 2026, ay: 3 } },
+        { id: 'n1', turId: 'neon', ad: 'Kardinal', alimlar: [{ id: 'a', adet: 6 }] },
+        { id: 'n2', turId: 'neon', ad: 'Siyah', alimlar: [{ id: 'a', adet: 4 }] },
+        { id: 's', turId: 'salyangoz', ad: 'Elma', alimlar: [{ id: 'a', adet: 3 }] },
+        { id: 'l', turId: 'lepistes', ad: 'Lepi', alimlar: [{ id: 'a', adet: 3 }], sonSayim: { yil: 2026, ay: 3 } },
+      ],
+    })
+    const dd = (ad) => s.locator('dialog.pencere dt', { hasText: ad }).locator('+ dd')
+    await s.goto(KOK + '/kart/l')
+    await s.reload()
+    await kartAdi(s).waitFor()
+    assert.equal(await s.locator('dialog').getByText(/sayım/i).count(), 0, 'lepisteste sayım görünmez')
+    await s.goto(KOK + '/kart/k')
+    await dd('Son sayım').getByText('Mart 2026').waitFor()
+
+    // Satır ayarı
+    await s.goto(KOK + '/yonetim/gunluk-ayarlari')
+    const neon = s.getByRole('group', { name: 'Neon satırları' })
+    await neon.getByRole('button', { name: 'Satır ekle' }).click()
+    await neon.getByLabel('1. satır', { exact: true }).fill('Parlak')
+    await neon.getByRole('button', { name: 'Kaydet' }).click()
+    await s.getByText('Kaydedildi.').waitFor()
+    await cek('gunluk-ayarlari', true)
+
+    // Tek tür, satırlı
+    await s.goto(KOK + '/yonetim/ekle/gunluk')
+    await sec(s, 'Sayım')
+    assert.deepEqual(await alan(s, 'Ne sayıldı').getByRole('button').allInnerTexts(), ['Karides', 'Neon', 'Salyangoz', 'Akvaryum sayımı'])
+    await kaydet(s)
+    await s.getByText('Neyi saydığını seçmelisin.').waitFor()
+    await sec(s, 'Karides')
+    assert.equal(await s.getByLabel('Başlık').inputValue(), 'Karides Sayımı 1')
+    const karides = alan(s, 'Karides')
+    await sec(s, 'Satırlara böl')
+    for (const [ad, n] of [['Kırmızı', 12], ['Mavi', 5], ['Şeffaf', 3]]) await karides.getByLabel(ad).fill(String(n))
+    await karides.getByText('Toplam: 20').waitFor()
+    await cek('sayim-formu', true)
+    await kaydet(s)
+    const p = pencere(s, 'Kaydetmeden önce')
+    await p.getByText('Kartta 24, sayımda 20. Fark: −4').waitFor()
+    const pk = p.getByRole('button', { name: 'Kaydet' })
+    assert.ok(await pk.isDisabled(), 'seçmeden kaydedilmez')
+    await p.getByRole('button', { name: 'Kayıp olarak işle' }).click()
+    await cek('sayim-sorusu')
+    await pk.click()
+    await s.getByText('Karides Sayımı 1').waitFor()
+    await s.getByText('Sakura vefat etti (4 adet). Sayımda fark edildi.').waitFor()
+    await s.goto(KOK + '/kart/k')
+    await dd('Toplam sayı').getByText('20').waitFor()
+    await cek('sayim-kart')
+    await dd('Son sayım').getByRole('button', { name: /· 20 adet$/ }).click()
+    await pencere(s, 'Sayım kaydı').getByText('Kırmızı 12').waitFor()
+    await cek('sayim-penceresi')
+    assert.ok(await pencere(s, 'Sayım kaydı').evaluate((d) => d.getBoundingClientRect().width < 345), 'pencere ekrana sığar')
+    await pencere(s, 'Sayım kaydı').getByRole('button', { name: 'Kapat' }).click()
+    await s.getByRole('heading', { name: 'Sayım geçmişi' }).waitFor()
+
+    // Akvaryum sayımı: yaklaşıkta hazır yanıt Dokunma, iki gruba dağıtma
+    await s.goto(KOK + '/yonetim/ekle/gunluk')
+    await sec(s, 'Sayım')
+    await sec(s, 'Akvaryum sayımı')
+    await karides.getByLabel('Adet').fill('22')
+    await karides.getByLabel('Yaklaşık').check()
+    await karides.getByText('Önceki: 20 · Fark: +2').waitFor()
+    await alan(s, 'Neon').getByLabel('Adet').fill('7')
+    await alan(s, 'Büyük salyangozlar').getByLabel('Adet').fill('3')
+    await cek('akvaryum-formu', true)
+    await kaydet(s)
+    const bolum = (ad) => p.getByRole('region', { name: ad })
+    assert.equal(await bolum('Karides').getByRole('button', { name: 'Dokunma' }).getAttribute('aria-pressed'), 'true')
+    assert.equal(await bolum('Büyük salyangozlar').count(), 0)
+    await bolum('Neon').getByRole('button', { name: 'Yalnızca sayıyı düzelt' }).click()
+    await bolum('Neon').getByLabel(/Kardinal/).fill('1')
+    assert.ok(await pk.isDisabled(), 'dağılım tamamlanmalı')
+    await bolum('Neon').getByLabel(/Siyah/).fill('2')
+    await cek('akvaryum-sorusu')
+    await pk.click()
+    await s.getByText('Akvaryum Sayımı 1').waitFor()
+    await s.getByText('~22 adet').waitFor()
+    await cek('sayim-gunluk', true)
+    await s.getByRole('group', { name: 'Türe göre süz' }).getByRole('button', { name: 'Sayım' }).click()
+    assert.equal(await s.locator('main li h3').count(), 2)
+    await s.goto(KOK + '/kart/n2')
+    await dd('Toplam sayı').getByText('2', { exact: true }).waitFor()
+    await s.goto(KOK + '/kart/k')
+    await dd('Son sayım').getByText(/~22 adet$/).waitFor()
+    await dd('Toplam sayı').getByText('20').waitFor()
+
+    // Silme: bağlı kayıp sorulur; geri al ikisini de döndürür
+    await s.goto(KOK + '/gunluk')
+    await s.getByRole('button', { name: 'Karides Sayımı 1: sil' }).click()
+    const sp = pencere(s, 'Günlük kaydını sil')
+    await sp.getByText('Sakura: 4 kayıp').waitFor()
+    assert.ok(await sp.getByRole('button', { name: 'Sil', exact: true }).isDisabled())
+    await sp.getByRole('button', { name: 'Geri al' }).click()
+    await cek('sayim-sil')
+    await sp.getByRole('button', { name: 'Sil', exact: true }).click()
+    await s.getByText('Sakura vefat etti (4 adet)').waitFor({ state: 'detached' })
+    await s.goto(KOK + '/kart/k')
+    await dd('Toplam sayı').getByText('24').waitFor()
+    await s.goto(KOK + '/yonetim/cop')
+    await s.locator('main li', { hasText: 'Karides Sayımı 1' }).getByRole('button', { name: 'Geri al' }).click()
+    await s.getByText('Geri alındı.').waitFor()
+    await s.goto(KOK + '/kart/k')
+    await dd('Toplam sayı').getByText('20').waitFor()
+
+    // Düzenleme: bağlı kayıp sorulur, geri alınınca fark yeniden hesaplanır
+    await s.goto(KOK + '/gunluk')
+    await s.getByRole('link', { name: 'Akvaryum Sayımı 1: düzenle' }).click()
+    await alan(s, 'Neon').getByLabel('Adet').fill('11')
+    await kaydet(s)
+    await p.getByText('Siyah: sayı düzeltmesi (−2)').waitFor()
+    await p.getByRole('button', { name: 'Geri al' }).click()
+    await p.getByText('Kartta 10, sayımda 11. Fark: +1').waitFor()
+    await p.getByRole('button', { name: 'Yavru olarak ekle' }).click()
+    await p.getByLabel(/Siyah/).fill('1')
+    await pk.click()
+    await p.waitFor({ state: 'detached' })
+    await s.goto(KOK + '/kart/n2')
+    await dd('Toplam sayı').getByText('5', { exact: true }).waitFor()
+    await s.locator('dialog li', { hasText: 'Yavru' }).getByText(/sayımda fark edildi/).waitFor()
+
+    // Sayımı kapatınca karttan ve formdan kalkar
+    await s.goto(KOK + '/yonetim/turler')
+    await s.locator('main li', { hasText: 'Karides' }).getByRole('button', { name: 'Düzenle' }).click()
+    await pencere(s, 'Türü düzenle').getByLabel('Sayım yapılır').uncheck()
+    await pencere(s, 'Türü düzenle').getByRole('button', { name: 'Kaydet' }).click()
+    await pencere(s, 'Türü düzenle').waitFor({ state: 'detached' })
+    await s.goto(KOK + '/kart/k')
+    await kartAdi(s).waitFor()
+    assert.equal(await s.locator('dialog dt', { hasText: 'Son sayım' }).count(), 0)
+  },
+
   async gunlukSirasi() {
     const yil = new Date().getFullYear() - 1
     const k = (id, gun, ek) => ({ id, tur: 'not', metin: id, tarih: { yil, ay: 10, gun }, ...ek })

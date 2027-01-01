@@ -1,7 +1,7 @@
 import { aralikYaz, belirsiz, bugun, gunFarki, gunOnceYaz, isodan, kesinOnce, tarihYaz, type EsnekTarih } from './tarih'
 import { grupSayisi } from './grup'
 import { simdi as suAn } from './saat'
-import { alanVar, gorunen } from './turAyari'
+import { alanVar, gorunen, turAyari } from './turAyari'
 import type { Degisiklik, DisBalik, FotoRef, Grup, GunlukKaydi, Kart, Kayip, Kayit, SaglikKaydi, SiteAyarlari, TabloAdi, Tur, Veri } from './tipler'
 import { CINSIYET } from './tipler'
 
@@ -59,10 +59,16 @@ export const kartAdi = (k: Kart | Grup, turler: Tur[]) =>
 
 // ---- Sayım ----
 
+/** Salyangozda küçükler hiçbir sayıya katılmaz; evresi boş olan büyük sayılır. */
+export function sayilir(k: Kart | Grup, turler: Tur[]) {
+  const evre = gorunen<Kart | Grup>(k, turler).evre
+  return !turAyari(turler.find((t) => t.id === k.turId)).yalnizBuyuk || !evre || evre === 'yetiskin'
+}
+
 /** Yaşayan tekli kartlar + gruplardaki adetler. Hiç sayı girilmediyse undefined, yani "-". */
 export function turSayisi(v: Veri, turId: string): number | undefined {
-  const kartlar = v.kartlar.filter((k) => k.turId === turId && !k.silindi)
-  const adetler = v.gruplar.filter((g) => g.turId === turId && !g.silindi).map(grupSayisi).filter((s) => s !== undefined)
+  const kartlar = v.kartlar.filter((k) => k.turId === turId && !k.silindi && sayilir(k, v.turler))
+  const adetler = v.gruplar.filter((g) => g.turId === turId && !g.silindi && sayilir(g, v.turler)).map(grupSayisi).filter((s) => s !== undefined)
   if (!kartlar.length && !adetler.length) return undefined
   return kartlar.filter((k) => !k.vefat).length + adetler.reduce((a, b) => a + b, 0)
 }
@@ -249,7 +255,7 @@ export function olumMetni(k: Kart, turler: Tur[]) {
 
 /** "Neon Kardinal vefat etti (1 adet)." Sebep bilinmiyorsa yazılmaz. */
 export const grupOlumMetni = (g: Grup, k: Kayip, turler: Tur[]) =>
-  `${kartAdi(g, turler)} vefat etti (${k.adet} adet).${k.sebep?.deger.trim() ? ` Sebep: ${tahminYaz(k.sebep.deger.trim(), k.sebep.tahmini)}.` : ''}`
+  `${kartAdi(g, turler)} vefat etti (${k.adet} adet).${k.sebep?.deger.trim() ? ` Sebep: ${tahminYaz(k.sebep.deger.trim(), k.sebep.tahmini)}.` : ''}${k.sayimId ? ' Sayımda fark edildi.' : ''}`
 
 const buyukBasla = (s: string) => s.charAt(0).toLocaleUpperCase('tr') + s.slice(1)
 

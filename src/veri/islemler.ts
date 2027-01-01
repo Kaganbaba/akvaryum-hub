@@ -1,10 +1,11 @@
-import { grupHatalari, grupHazirla, grupSayisi } from '../alan/grup'
+import { bagliParca, grupAlimlari, grupHatalari, grupHazirla, grupSayisi, parcaCikar, parcaEkle } from '../alan/grup'
 import { gunlukTasi } from '../alan/gunluk'
 import {
-  copKalanGun, ebeveynAlani, etiketSecimi, esAdListesi, esIdleri, esleriDuzenle, grupOlumMetni, kaliciSilme, kartAdi, kartHatalari, kartHazirla, kayittakiFotolar, kullanilanFotolar, olumMetni, saglikKayitlari, yavrulariDuzenle,
+  copKalanGun, ebeveynAlani, etiketSecimi, esAdListesi, esIdleri, esleriDuzenle, etkinVeri, grupOlumMetni, kaliciSilme, kartAdi, kartHatalari, kartHazirla, kayittakiFotolar, kullanilanFotolar, olumMetni, saglikKayitlari, yavrulariDuzenle,
 } from '../alan/kurallar'
 import { simdiIso as simdi } from '../alan/saat'
-import { bugun } from '../alan/tarih'
+import { bagliGruplar, sayimHatasi, sayimHazirla, type SayimKararlari } from '../alan/sayim'
+import { bugun, tarihAnahtari } from '../alan/tarih'
 import {
   yeniId, yeniKayit, type Degisiklik, type Duyuru, type Grup, type GunlukKaydi, type Kart, type Kayip, type Kayit, type SaglikKaydi, type TabloAdi, type Tablolar, type Vefat, type Veri, type Yer,
 } from '../alan/tipler'
@@ -135,8 +136,83 @@ export function islemlerOlustur({ depo, oku, yazildi, taslakFotolari, duyuruldu 
     if (eski) await fotolariTemizle(kayittakiFotolar(eski))
   }
 
+  /** Grubun kayıplarının günlükteki ölüm kayıtları. */
+  const olumlar = (grupId: string, kayiplar: Kayip[] | undefined, f: (g: GunlukKaydi) => GunlukKaydi, copte = false): Degisiklik[] =>
+    (kayiplar ?? []).flatMap((k): Degisiklik[] => {
+      const g = oku().gunluk.find((x) => x.olumKartId === grupId && x.kayipId === k.id && !!x.silindi === copte)
+      return g ? [{ tablo: 'gunluk', koy: f(g) }] : []
+    })
+
+  /**
+   * Sayımı ve sorulan kararları tek seferde yazar. Karar verilmeyen hiçbir grubun sayısı değişmez.
+   * Değişiklikler sayıma bağlanır ki sayım düzenlenince ya da silinince geri alınabilsin.
+   */
+  async function sayimKaydet(taslak: GunlukKaydi, kararlar: SayimKararlari = {}) {
+    const v = etkinVeri(oku())
+    const eski = oku().gunluk.find((g) => g.id === taslak.id)
+    const an = simdi()
+    const yeni = { ...sayimHazirla(taslak, v), olusturma: eski ? eski.olusturma : an, guncelleme: an }
+    const hata = sayimHatasi(yeni)
+    if (hata) throw new Error(hata)
+    const gruplar = new Map<string, Grup>()
+    const grubu = (id: string) => gruplar.get(id) ?? v.gruplar.find((g) => g.id === id)!
+    const d: Degisiklik[] = []
+    for (const [turId, karar] of Object.entries(kararlar)) {
+      for (const g of bagliGruplar(v.gruplar, yeni.id).filter((x) => x.turId === turId)) {
+        const p = bagliParca(g, yeni.id)!
+        if (karar.bagli === 'geri') {
+          gruplar.set(g.id, parcaCikar(g, yeni.id))
+          d.push(...olumlar(g.id, p.kayiplar, (x) => ({ ...x, silindi: an })))
+        } else if (eski && tarihAnahtari(eski.tarih) !== tarihAnahtari(yeni.tarih)) {
+          // Kalanların tarihi sayımın yeni tarihine geçer.
+          const tasi = <T extends { sayimId?: string }>(l: T[] | undefined) => l?.map((x) => (x.sayimId === yeni.id ? { ...x, tarih: yeni.tarih } : x))
+          gruplar.set(g.id, { ...g, alimlar: tasi(g.alimlar), kayiplar: tasi(g.kayiplar), duzeltmeler: tasi(g.duzeltmeler) })
+          d.push(...olumlar(g.id, p.kayiplar, (x) => ({ ...x, tarih: yeni.tarih })))
+        }
+      }
+      if (!karar.islem || karar.islem === 'dokunma') continue
+      for (const [id, adet] of Object.entries(karar.dagilim ?? {})) {
+        if (!adet) continue
+        const g = grubu(id)
+        const parca = { id: yeniId(), adet, tarih: yeni.tarih, sayimId: yeni.id }
+        if (karar.islem === 'kayip') {
+          const y = parcaEkle(g, { kayiplar: [parca] })
+          gruplar.set(id, y)
+          d.push({ tablo: 'gunluk', koy: { ...yeniKayit(), tur: 'olum', tarih: yeni.tarih, metin: grupOlumMetni(y, parca, v.turler), kartIds: [id], olumKartId: id, kayipId: parca.id } })
+        } else if (karar.islem === 'yavru') gruplar.set(id, parcaEkle(g, { alimlar: [{ ...parca, yavru: true }] }))
+        else if (grupSayisi(g) === undefined) {
+          // Kartta hiç adet yoksa sayılan, ilk alımın adedi olur.
+          const [ilk = { id: yeniId() }, ...diger] = grupAlimlari(g)
+          gruplar.set(id, { ...g, alimlar: [{ ...ilk, adet }, ...diger] })
+        } else gruplar.set(id, parcaEkle(g, { duzeltmeler: [{ ...parca, adet: karar.azaldi ? -adet : adet }] }))
+      }
+    }
+    await yaz([
+      { tablo: 'gunluk', koy: yeni },
+      ...[...gruplar.values()].map((g): Degisiklik => ({ tablo: 'gruplar', koy: { ...grupDenetle(g), guncelleme: an } })),
+      ...d,
+    ])
+    if (eski) await fotolariTemizle(kayittakiFotolar(eski))
+  }
+
   return {
     kaydet,
+    sayimKaydet,
+
+    /** `geri`: sayımla işlenen kayıp, yavru ve düzeltmeler de geri alınır. Sayım çöpten dönerse onlar da döner. */
+    async sayimSil(id: string, geri: boolean) {
+      const v = oku()
+      const g = v.gunluk.find((x) => x.id === id)
+      if (!g) return
+      const an = simdi()
+      const bagli = geri ? bagliGruplar(v.gruplar, id) : []
+      const parcalar = bagli.map((x) => bagliParca(x, id)!)
+      await yaz([
+        { tablo: 'gunluk', koy: { ...g, silindi: an, geriAlinan: parcalar.length ? parcalar : undefined } },
+        ...bagli.map((x): Degisiklik => ({ tablo: 'gruplar', koy: { ...grupDenetle(parcaCikar(x, id)), guncelleme: an } })),
+        ...parcalar.flatMap((p) => olumlar(p.grupId, p.kayiplar, (x) => ({ ...x, silindi: an }))),
+      ])
+    },
     kartKaydet,
     grupKaydet,
     fotolariTemizle,
@@ -271,8 +347,17 @@ export function islemlerOlustur({ depo, oku, yazildi, taslakFotolari, duyuruldu 
     },
 
     async geriAl(tablo: TabloAdi, id: string) {
-      const k = (oku()[tablo] as Kayit[]).find((x) => x.id === id)
-      if (k) await yaz([{ tablo, koy: { ...k, silindi: undefined } } as Degisiklik])
+      const v = oku()
+      const k = (v[tablo] as Kayit[]).find((x) => x.id === id) as (Kayit & Pick<GunlukKaydi, 'geriAlinan'>) | undefined
+      if (!k) return
+      const ek = (k.geriAlinan ?? []).flatMap((p): Degisiklik[] => {
+        const g = v.gruplar.find((x) => x.id === p.grupId && !x.silindi)
+        const yeni = g && parcaEkle(g, p)
+        // Grup bu arada değiştiyse ve artık uymuyorsa yalnızca sayım geri gelir.
+        if (!yeni || grupHatalari(yeni).length) return []
+        return [{ tablo: 'gruplar', koy: { ...yeni, guncelleme: simdi() } }, ...olumlar(p.grupId, p.kayiplar, (x) => ({ ...x, silindi: undefined }), true)]
+      })
+      await yaz([{ tablo, koy: { ...k, silindi: undefined, ...(k.geriAlinan && { geriAlinan: undefined }) } } as Degisiklik, ...ek])
     },
 
     async kaliciSil(tablo: TabloAdi, id: string) {

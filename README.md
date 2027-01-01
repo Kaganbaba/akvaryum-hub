@@ -42,6 +42,8 @@ Siteyi üye gözüyle görmek için **Profil simgesi > Üye görünümü**.
 - Çoktan ölmüş bir balığı eklerken formda **Durumu: Vefat etti**yi seç. Kart doğrudan Anısına'ya gider, günlüğe yalnızca ölümü yazılır.
 - Gruptan ölen olunca karttaki **Vefat etti**ye bas; kaç tane olduğunu sorar, sayı azalır, günlüğe yazılır. Yanlışsa karttaki **Kayıplar** listesinden geri al. Hepsi ölen grup yalnızca Anısına'da kalır.
 - Hangi türde hangi alanların görüneceği **Yönetim > Türler > Düzenle**'den değişir. Kapatılan alan yalnızca gizlenir, yazılmış bilgi silinmez.
+- **Sayım:** Günlük eklerken türü **Sayım** seç; tek türü ya da **Akvaryum sayımı** ile sayımı açık bütün türleri yaz. Kart sayısı farklı çıkarsa ne yapılacağını sorar, sen seçmeden hiçbir sayı değişmez. En yeni sayım ve geçmişi grup kartında görünür.
+- Hangi türlerde sayım yapılacağı **Yönetim > Türler > Düzenle**'den, renk ve çeşit satırları **Yönetim > Günlük ayarları**'ndan değişir. Salyangozda yalnızca büyükler sayılır, evresi Genç ya da Yavru olanlar hiçbir sayıya katılmaz.
 - **Günlük sırası:** Günü belirsiz kayıtların ay içindeki yerini bilgisayarda tutamağından sürükleyerek, telefonda oklarla değiştirirsin. Günü belli olanlar tarih sırasında kalır.
 - Balık öldüyse silme, kartındaki **Vefat etti** düğmesini kullan. Sebebi bir sağlık kaydına bağlayabilir, elle yazabilir ya da "Bilinmiyor" bırakabilirsin.
 - **Sağlık:** Kartta **Sağlık kaydı ekle**'ye bas. İyileşme tarihini girince balık yeniden "Sağlıklı" görünür.

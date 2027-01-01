@@ -30,6 +30,16 @@ export interface Tur extends Kayit {
   /** "Çeşidi" alanının bu türdeki adı. */
   cesitAdi?: string
   hatlar?: HatSecenegi[]
+  /** Günlükte bu türün sayımı yapılır mı? */
+  sayim?: boolean
+  /** Sayımı bölerken çıkan satırlar: renk ya da çeşit. */
+  sayimSatirlari?: SayimSecenegi[]
+}
+
+export interface SayimSecenegi {
+  id: string
+  ad: string
+  renk?: string
 }
 
 /** Türe göre gizlenebilen alanlar. Gizlemek kayıtlı bilgiyi silmez. */
@@ -137,6 +147,19 @@ export interface Alim {
   nereden?: string
   adet?: number
   tarih?: EsnekTarih
+  /** Alınmadı, akvaryumda çoğaldı. */
+  yavru?: boolean
+  /** Bu satırı ekleyen sayım. */
+  sayimId?: string
+}
+
+/** Sayımda kart sayısı sebebi yazılmadan düzeltildiyse. */
+export interface Duzeltme {
+  id: string
+  /** Eksiyse sayı azalmıştır. */
+  adet: number
+  tarih?: EsnekTarih
+  sayimId?: string
 }
 
 /** Gruptan ölenler. */
@@ -146,6 +169,8 @@ export interface Kayip {
   tarih?: EsnekTarih
   sebep?: Tahminli<string>
   alimId?: string
+  /** Doluysa kayıp bu sayımda fark edilmiştir. */
+  sayimId?: string
 }
 
 /** Neon, karides gibi tek tek izlenmeyen canlılar. Sayı, alımlardan kayıplar çıkarılarak bulunur (grupSayisi). */
@@ -159,10 +184,12 @@ export interface Grup extends Kayit {
   /** Boşsa eski biçimdir: tek alım, adet ve gelisTarihi alanlarındadır. */
   alimlar?: Alim[]
   kayiplar?: Kayip[]
+  duzeltmeler?: Duzeltme[]
   /** Kaydederken hesaplanan toplam ve ilk geliş; sitenin önceki sürümü açık kalmış cihazlar bunları okur. */
   adet?: number
   gelisTarihi?: EsnekTarih
   gorsel?: FotoRef
+  /** Eskiden elle yazılan tarih; günlükte sayım yoksa gösterilir. */
   sonSayim?: EsnekTarih
   not?: string
 }
@@ -180,7 +207,26 @@ export interface Bitki extends Kayit {
 }
 
 export type GunlukTuru =
-  | 'su' | 'temizlik' | 'olum' | 'yeni' | 'yavru' | 'dekor' | 'ekipman' | 'bitki' | 'saglik' | 'not'
+  | 'su' | 'temizlik' | 'olum' | 'yeni' | 'yavru' | 'dekor' | 'ekipman' | 'bitki' | 'saglik' | 'sayim' | 'not'
+
+export interface SayimSatiri extends SayimSecenegi {
+  adet?: number
+}
+/** Bir türün sayımı. Satırlara bölündüyse adet onların toplamıdır. */
+export interface TurSayimi {
+  turId: string
+  adet?: number
+  yaklasik?: boolean
+  /** Adı ve rengi de burada durur ki seçenek sonradan silinse de kayıt değişmesin. */
+  satirlar?: SayimSatiri[]
+}
+/** Silinen sayımla birlikte geri alınanlar; sayım çöpten dönerse yeniden işlenir. */
+export interface SayimParcasi {
+  grupId: string
+  alimlar?: Alim[]
+  kayiplar?: Kayip[]
+  duzeltmeler?: Duzeltme[]
+}
 
 export interface GunlukKaydi extends Kayit {
   tur: GunlukTuru
@@ -193,6 +239,13 @@ export interface GunlukKaydi extends Kayit {
   olumKartId?: string
   /** Gruptaki kaybın kimliği; olumKartId grubu gösterir. */
   kayipId?: string
+  /** Sayımda bir türün kimliği ya da "akvaryum". */
+  sayimTuru?: string
+  sayimNo?: number
+  /** Elle yazılan başlık; boşsa "Karides Sayımı 1" gibi kendiliğinden yazılır. */
+  baslik?: string
+  sayimlar?: TurSayimi[]
+  geriAlinan?: SayimParcasi[]
   /** Günü belirsiz kaydın elle verilen yeri (alan/gunluk.ts). */
   yer?: GunlukYeri
 }
@@ -271,7 +324,7 @@ export const HIZ = { yavas: 'Yavaş', orta: 'Orta', hizli: 'Hızlı' }
 export const BITKI_DURUM = { iyi: 'Sağlıklı', yeni: 'Yeni dikildi', zayif: 'Zayıf', kaldirildi: 'Kaldırıldı' }
 export const GUNLUK_TURU: Record<GunlukTuru, string> = {
   su: 'Su değişimi', temizlik: 'Temizlik', olum: 'Ölüm', yeni: 'Yeni gelen', yavru: 'Yavru',
-  dekor: 'Kum/dekor değişimi', ekipman: 'Ekipman', bitki: 'Bitki', saglik: 'Sağlık', not: 'Not',
+  dekor: 'Kum/dekor değişimi', ekipman: 'Ekipman', bitki: 'Bitki', saglik: 'Sağlık', sayim: 'Sayım', not: 'Not',
 }
 
 export function yeniId() {

@@ -27,6 +27,8 @@ const VERI = {
   yerler: [{ id: 'y1', ad: 'Çok Uzun Adlı Mahalle Akvaryumcusu', not: 'Köşedeki dükkan.' }, { id: 'y2', ad: 'Çok Uzun Adlı Mahalle Akvaryumcusu' }],
   bitkiler: [{ id: 'b1', ad: 'Java eğreltisi', bilimselAd: 'Microsorum pteropus', konum: 'orta', isik: 'az', gorsel: { fotoId: 'c' } }],
   gunluk: [
+    { id: 'sy1', tur: 'sayim', sayimTuru: 'akvaryum', sayimNo: 1, tarih: BUGUN, kartIds: ['g1', 'g2'], metin: 'Işıklar açıkken sayıldı.', sayimlar: [{ turId: 'neon', adet: 28, yaklasik: true }, { turId: 'karides', adet: 20, satirlar: [{ id: 'a', ad: 'Kırmızı', renk: '#e5484d', adet: 12 }, { id: 'b', ad: 'Mavi', renk: '#3b82f6', adet: 5 }, { id: 'c', ad: 'Siyah', renk: '#2b2f36', adet: 3 }] }] },
+    { id: 'sy2', tur: 'sayim', sayimTuru: 'neon', sayimNo: 1, tarih: { yil: 2026, ay: 12, gun: 1 }, sayimlar: [{ turId: 'neon', adet: 31 }] },
     { id: 'n1', tur: 'su', tarih: { yil: 2026, ay: 12, gun: 28 }, litre: 20, metin: 'Filtre süngeri de yıkandı.', fotolar: [{ fotoId: 'b' }] },
     { id: 'n2', tur: 'olum', tarih: { yil: 2026, ay: 11, gun: 4 }, metin: 'Işık vefat etti.', kartIds: ['k4', 'k1'] },
     ...['temizlik', 'yeni', 'yavru', 'dekor', 'ekipman', 'bitki', 'saglik', 'not'].map((tur, i) => ({ id: `n${i + 3}`, tur, tarih: { yil: 2026, ay: 10 }, metin: 'Kısa bir not.' })),
@@ -39,8 +41,8 @@ const VERI = {
   ayarlar: [{ id: 'site', hikaye: 'Küçük bir cam kutuyla başladı.', sahip: 'Deneme Sahibi', kurulus: { yil: 2024, ay: 6, gun: 1 } }],
 }
 const DOLU = ['/', '/baliklar', '/baliklar/lepistes', '/bitkiler', '/gunluk', '/duyurular', '/guncellemeler', '/guncellemeler/1.0.0', '/ayarlar', '/kart/k1', '/kart/k2', '/kart/k4', '/kart/k5', '/kart/g1', '/kart/g2', '/kart/g3', '/kart/b1', '/olmayan',
-  '/yonetim', '/yonetim/liste/kartlar', '/yonetim/turler', '/yonetim/yerler', '/yonetim/ana-sayfa', '/yonetim/kullanicilar', '/yonetim/cop', '/yonetim/yedek',
-  '/yonetim/duzenle/kart/k2', '/yonetim/duzenle/kart/k4', '/yonetim/duzenle/gunluk/n1', '/yonetim/ekle/grup', '/yonetim/duzenle/grup/g2', '/yonetim/ekle/bitki', '/yonetim/ekle/duyuru']
+  '/yonetim', '/yonetim/liste/kartlar', '/yonetim/turler', '/yonetim/yerler', '/yonetim/gunluk-ayarlari', '/yonetim/ana-sayfa', '/yonetim/kullanicilar', '/yonetim/cop', '/yonetim/yedek',
+  '/yonetim/duzenle/kart/k2', '/yonetim/duzenle/kart/k4', '/yonetim/duzenle/gunluk/n1', '/yonetim/duzenle/gunluk/sy1', '/yonetim/ekle/grup', '/yonetim/duzenle/grup/g2', '/yonetim/ekle/bitki', '/yonetim/ekle/duyuru']
 const BOS = ['/', '/baliklar', '/bitkiler', '/gunluk', '/duyurular', '/yonetim/ekle/kart']
 
 async function olc(s) {

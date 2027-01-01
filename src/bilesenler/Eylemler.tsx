@@ -1,13 +1,14 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import { useLocation } from 'react-router'
-import { grupBitti } from '../alan/grup'
+import { bagliParca, grupBitti, parcaYaz } from '../alan/grup'
 import { ayrilisMetni, kartAdi, saglikKayitlari } from '../alan/kurallar'
+import { bagliGruplar, sayimBasligi } from '../alan/sayim'
 import { bugun } from '../alan/tarih'
 import type { Duyuru, FotoRef, Grup, Kart, Kayit, SaglikKaydi, Tablolar, Vefat } from '../alan/tipler'
 import type { FormluTablo } from '../alan/ogeler'
 import { useVeri } from '../veri/Baglam'
 import { useCalistir } from './Bildirim'
-import { Alan, Kutucuk, MetinGir, TarihGir } from './form'
+import { Alan, Kutucuk, MetinGir, Secenekler, TarihGir } from './form'
 import { kartIdBul, kartKapat } from './gecis'
 import { GrupVefatPenceresi } from './Grup'
 import { KarsilamaPenceresi } from './Karsilama'
@@ -91,15 +92,17 @@ function SilPenceresi({ tablo, kayit, kapat, vefat }: Silinen & { kapat: () => v
   const [metin, setMetin] = useState<DuyuruMetni>()
   const [giriste, setGiriste] = useState<boolean>()
   const [gunluk, setGunluk] = useState(false)
+  const [bagliKarar, setBagliKarar] = useState<'geri' | 'kalsin'>()
+  const bagli = tablo === 'gunluk' ? bagliGruplar(v.gruplar, kayit.id) : []
   const canli = tablo === 'kartlar' || tablo === 'gruplar'
-  const ad = canli ? kartAdi(kayit, v.turler) : tablo === 'bitkiler' ? kayit.ad : ''
+  const ad = canli ? kartAdi(kayit, v.turler) : tablo === 'bitkiler' ? kayit.ad : tablo === 'gunluk' && kayit.tur === 'sayim' ? sayimBasligi(kayit, v.turler) : ''
   const kapak = canli ? kayit.gorsel : undefined
   const otomatik = ayrilisMetni(ad)
 
   const sil = async () => {
     const tamam = await calistir(
       () =>
-        i.sil(tablo, kayit.id, {
+        bagli.length ? i.sayimSil(kayit.id, bagliKarar === 'geri') : i.sil(tablo, kayit.id, {
           duyuru: duyuru ? { ...(metin ?? otomatik), giristeGoster: giriste, kapak } : undefined,
           gunluk: gunluk ? { tur: tablo === 'bitkiler' ? 'bitki' : 'not', tarih: bugun(), metin: `${ad} akvaryumdan ayrıldı.` } : undefined,
         }),
@@ -123,6 +126,12 @@ function SilPenceresi({ tablo, kayit, kapat, vefat }: Silinen & { kapat: () => v
             <button type="button" className="dugme dugme-cizgi" onClick={vefat}>Vefat etti</button>
           </div>
         )}
+        {bagli.length > 0 && (
+          <Alan etiket="Bu sayımla işlenenler ne olsun" ipucu="Geri alırsan sayı eski hâline döner. Sayımı çöpten geri getirirsen bunlar da geri gelir." grup>
+            <ul>{bagli.map((g) => <li key={g.id}>{kartAdi(g, v.turler)}: {parcaYaz(bagliParca(g, kayit.id)!)}</li>)}</ul>
+            <Secenekler zorunlu secenekler={{ geri: 'Geri al', kalsin: 'Kalsın' }} deger={bagliKarar} degis={setBagliKarar} />
+          </Alan>
+        )}
         {(canli || tablo === 'bitkiler') && (
           <div>
             <Kutucuk etiket="Duyuru yayınla" deger={duyuru} degis={setDuyuru} />
@@ -132,7 +141,7 @@ function SilPenceresi({ tablo, kayit, kapat, vefat }: Silinen & { kapat: () => v
         )}
         <div className="flex flex-wrap justify-end gap-3">
           <button type="button" className="dugme dugme-cizgi" onClick={kapat}>Vazgeç</button>
-          <button type="button" className="dugme dugme-sil" onClick={sil}>Sil</button>
+          <button type="button" className="dugme dugme-sil" disabled={bagli.length > 0 && !bagliKarar} onClick={sil}>Sil</button>
         </div>
       </div>
     </Pencere>

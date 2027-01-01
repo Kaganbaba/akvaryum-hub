@@ -1,8 +1,9 @@
 import { Plus, Undo2 } from 'lucide-react'
 import { useState } from 'react'
-import { alimAdi, alimAyrintisi, alimKaybi, alimYaz, grupAlimlari, grupBitti, grupSayisi, kayipSayisi, kayipSirasi } from '../alan/grup'
-import { goster, kartAdi, tahminYaz } from '../alan/kurallar'
-import { bugun, tarihYaz } from '../alan/tarih'
+import { alimAdi, alimAyrintisi, alimKaybi, alimYaz, duzeltmeSayisi, grupAlimlari, grupBitti, grupSayisi, kayipSayisi, kayipSirasi } from '../alan/grup'
+import { goster, kartAdi, sayilir, tahminYaz } from '../alan/kurallar'
+import { farkYaz, sayilanAdi } from '../alan/sayim'
+import { bugun } from '../alan/tarih'
 import { hatAdi, gorunen, turAyari } from '../alan/turAyari'
 import { EVRE, yeniId, type Alim, type Grup, type Kayip, type Yer } from '../alan/tipler'
 import { useOturum } from '../giris/Oturum'
@@ -12,6 +13,7 @@ import { Alan as Bilgi, Alanlar, BAG, Bolum } from './bilgi'
 import { useCalistir } from './Bildirim'
 import { Alan, Kutucuk, MetinGir, SayiGir, TarihGir } from './form'
 import { Pencere } from './Pencere'
+import { SayimBagi, SayimGecmisi, SonSayim } from './Sayim'
 import { Sure } from './Sure'
 
 // ---- Bilgi kartında ----
@@ -22,7 +24,7 @@ export function GrupBilgileri({ grup }: { grup: Grup }) {
   const calistir = useCalistir()
   const [mesgul, setMesgul] = useState(false)
   const tur = v.turler.find((t) => t.id === grup.turId)
-  const { alanlar, cesitAdi } = turAyari(tur)
+  const { alanlar, cesitAdi, yalnizBuyuk: buyuk } = turAyari(tur)
   const g = gorunen(grup, v.turler)
   const alimlar = grupAlimlari(grup)
   const kayiplar = kayipSirasi(grup.kayiplar ?? [])
@@ -32,13 +34,14 @@ export function GrupBilgileri({ grup }: { grup: Grup }) {
         <Alanlar>
           <Bilgi ad="Türü">{tur?.ad}</Bilgi>
           <Bilgi ad="Adı">{g.ad}</Bilgi>
-          <Bilgi ad="Toplam sayı">{goster(grupSayisi(grup))}</Bilgi>
+          <Bilgi ad={buyuk && sayilir(grup, v.turler) ? sayilanAdi(tur) : 'Toplam sayı'}>{goster(grupSayisi(grup))}{buyuk && !sayilir(grup, v.turler) && ' (küçük, sayıya katılmaz)'}</Bilgi>
           {alanlar.includes('cesit') && <Bilgi ad={cesitAdi}>{g.cesit}</Bilgi>}
           {alanlar.includes('evre') && <Bilgi ad="Evresi">{g.evre && EVRE[g.evre]}</Bilgi>}
           {alanlar.includes('renkDesen') && <Bilgi ad="Renk ve desen">{g.renkDesen}</Bilgi>}
           {alanlar.includes('hat') && <Bilgi ad="Hat türü">{hatAdi(v.turler, g)}</Bilgi>}
           {grupBitti(grup) && <Bilgi ad="Durumu">Hepsi vefat etti</Bilgi>}
-          {g.sonSayim && <Bilgi ad="Son sayım">{tarihYaz(g.sonSayim)}</Bilgi>}
+          <SonSayim grup={grup} />
+          {duzeltmeSayisi(grup) !== 0 && <Bilgi ad="Sayım düzeltmesi">{farkYaz(duzeltmeSayisi(grup))}</Bilgi>}
           <Bilgi ad="Not" genis>{g.not}</Bilgi>
         </Alanlar>
       </Bolum>
@@ -52,6 +55,7 @@ export function GrupBilgileri({ grup }: { grup: Grup }) {
           </ul>
         ) : <p className="text-lg">-</p>}
       </Bolum>
+      <SayimGecmisi grup={grup} />
       {kayiplar.length > 0 && (
         <Bolum baslik="Kayıplar">
           <div className="min-w-0">
@@ -64,6 +68,7 @@ export function GrupBilgileri({ grup }: { grup: Grup }) {
                     <div className="min-w-0">
                       <p className="text-lg">{k.adet} adet{k.tarih && <> · <Sure tarih={k.tarih} /></>}</p>
                       <p className="text-yazi2">Sebep: {k.sebep ? tahminYaz(k.sebep.deger, k.sebep.tahmini) : 'Bilinmiyor'}</p>
+                      {k.sayimId && <SayimBagi id={k.sayimId} />}
                       {alim && <p className="text-yazi2">{alimYaz(alim, ham.yerler)}</p>}
                     </div>
                     {admin && (
@@ -138,24 +143,28 @@ export function GrupVefatPenceresi({ grup, kapat }: { grup: Grup; kapat: () => v
 // ---- Formda ----
 
 /** Alım satırları; toplam kendiliğinden hesaplanır. */
-export function AlimGir({ grup, degis, yeniYerler, yeniYer }: { grup: Grup; degis: (l: Alim[]) => void; yeniYerler?: Yer[]; yeniYer: (y: Yer) => void }) {
+export function AlimGir({ grup, degis, duzeltmeKaldir, yeniYerler, yeniYer }: { grup: Grup; degis: (l: Alim[]) => void; duzeltmeKaldir: () => void; yeniYerler?: Yer[]; yeniYer: (y: Yer) => void }) {
   const kayitli = grupAlimlari(grup)
   const alimlar = kayitli.length ? kayitli : [{ id: grup.id } as Alim]
   const koy = (id: string, p: Partial<Alim>) => degis(alimlar.map((a) => (a.id === id ? { ...a, ...p } : a)))
   const kayip = kayipSayisi(grup)
+  const duzeltme = duzeltmeSayisi(grup)
   return (
     <>
       {alimlar.map((a, n) => (
         <div key={a.id} role="group" aria-label={`${n + 1}. alım`} className="grid gap-4 rounded-2xl border border-cizgi p-4">
-          <YerGir deger={a} degis={({ yerId, nereden }) => koy(a.id, { yerId, nereden })} yeniYerler={yeniYerler} yeniYer={yeniYer} />
+          {a.yavru ? <p className="font-semibold">Yavru <span className="font-normal text-yazi2">(sayımda eklendi)</span></p> : <YerGir deger={a} degis={({ yerId, nereden }) => koy(a.id, { yerId, nereden })} yeniYerler={yeniYerler} yeniYer={yeniYer} />}
           <Alan etiket="Adet"><SayiGir deger={a.adet} degis={(adet) => koy(a.id, { adet })} /></Alan>
-          <Alan etiket="Geliş tarihi" grup><TarihGir deger={a.tarih} degis={(tarih) => koy(a.id, { tarih })} tahminli /></Alan>
+          <Alan etiket={a.yavru ? 'Tarih' : 'Geliş tarihi'} grup><TarihGir deger={a.tarih} degis={(tarih) => koy(a.id, { tarih })} tahminli /></Alan>
           {alimKaybi(grup, a.id) > 0
             ? <p className="text-[0.95rem] text-yazi2">Bu alımdan {alimKaybi(grup, a.id)} kayıp yazılı, bu yüzden kaldırılamaz.</p>
             : alimlar.length > 1 && <button type="button" className="min-h-11 w-fit font-semibold text-tehlike" onClick={() => degis(alimlar.filter((x) => x.id !== a.id))}>Kaldır</button>}
         </div>
       ))}
       <button type="button" className="dugme dugme-cizgi w-fit" onClick={() => degis([...alimlar, { id: yeniId() }])}><Plus size={18} /> Alım ekle</button>
+      {duzeltme !== 0 && (
+        <p className="flex flex-wrap items-center gap-x-4">Sayımda yapılan düzeltme: {farkYaz(duzeltme)} <button type="button" className="min-h-11 font-semibold text-tehlike" onClick={duzeltmeKaldir}>Düzeltmeyi kaldır</button></p>
+      )}
       <p role="status" className="text-lg">Toplam: <strong className="font-semibold">{goster(grupSayisi(grup))}</strong>{kayip > 0 && <span className="text-yazi2"> ({kayip} kayıp düşüldü)</span>}</p>
     </>
   )

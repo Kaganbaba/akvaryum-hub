@@ -944,6 +944,25 @@
     width: 100%;
   }
 
+  /* Sayım satırının renk noktası */
+  .renk-gir {
+    flex-shrink: 0;
+    width: 2.9rem;
+    height: 2.9rem;
+    padding: 0.4rem;
+    border: 1px solid var(--kenar);
+    border-radius: 0.75rem;
+    background: none;
+    cursor: pointer;
+  }
+  .renk-gir::-webkit-color-swatch-wrapper {
+    padding: 0;
+  }
+  .renk-gir::-webkit-color-swatch {
+    border: 0;
+    border-radius: 999px;
+  }
+
   /* Günlükte taşınan kaydın bırakılacağı yer */
   .gunluk-satiri[data-birak='ust'] {
     box-shadow: inset 0 3px var(--vurgu);

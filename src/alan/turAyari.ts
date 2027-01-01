@@ -6,20 +6,25 @@ export const TUR_ALANLARI: Record<TurAlani, string> = {
 const HEPSI = Object.keys(TUR_ALANLARI) as TurAlani[]
 const STANDART_HATLAR: HatSecenegi[] = Object.entries(HAT).map(([id, ad]) => ({ id, ad }))
 
-type Ayar = Required<Pick<Tur, 'alanlar' | 'cesitAdi' | 'hatlar'>>
+type Ayar = Required<Pick<Tur, 'alanlar' | 'cesitAdi' | 'hatlar' | 'sayim' | 'sayimSatirlari'>> & { /** Küçükler hiçbir sayıya katılmaz. */ yalnizBuyuk: boolean }
 const AILESIZ: Partial<Ayar> = { alanlar: ['cesit', 'cinsiyet', 'evre', 'renkDesen'] }
 /** Hazır türlerin ayarı; Yönetim > Türler'de değiştirilince türün kendi kaydındaki geçerli olur. */
 const HAZIR: Record<string, Partial<Ayar>> = {
-  neon: { alanlar: ['cesit', 'renkDesen'] },
+  neon: { alanlar: ['cesit', 'renkDesen'], sayim: true },
   copcu: AILESIZ,
   vatoz: AILESIZ,
-  salyangoz: AILESIZ,
+  salyangoz: { ...AILESIZ, sayim: true, yalnizBuyuk: true },
   karides: {
     alanlar: ['cesit', 'cinsiyet', 'evre', 'renkDesen', 'hat'],
     cesitAdi: 'Renk',
     hatlar: [
       { id: 'renkli', ad: 'Renkli' }, { id: 'yari-renkli', ad: 'Yarı renkli' }, { id: 'farkli-renkli', ad: 'Farklı renkli' },
       { id: 'seffaf', ad: 'Şeffaf' }, { id: 'siyah', ad: 'Siyah' },
+    ],
+    sayim: true,
+    sayimSatirlari: [
+      { id: 'kirmizi', ad: 'Kırmızı', renk: '#e5484d' }, { id: 'mavi', ad: 'Mavi', renk: '#3b82f6' }, { id: 'sari', ad: 'Sarı', renk: '#f2c230' },
+      { id: 'seffaf', ad: 'Şeffaf', renk: '#dbe7ee' }, { id: 'siyah', ad: 'Siyah', renk: '#2b2f36' },
     ],
   },
 }
@@ -31,6 +36,9 @@ export function turAyari(t: Tur | undefined): Ayar {
     alanlar: t?.alanlar ?? hazir?.alanlar ?? HEPSI,
     cesitAdi: t?.cesitAdi || (t?.alanlar ? undefined : hazir?.cesitAdi) || TUR_ALANLARI.cesit,
     hatlar: t?.hatlar ?? hazir?.hatlar ?? STANDART_HATLAR,
+    sayim: t?.sayim ?? hazir?.sayim ?? false,
+    sayimSatirlari: t?.sayimSatirlari ?? hazir?.sayimSatirlari ?? [],
+    yalnizBuyuk: hazir?.yalnizBuyuk ?? false,
   }
 }
 

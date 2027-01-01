@@ -4,6 +4,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { grupGelisi, grupHatalari } from '../../alan/grup'
 import { esAdListesi, esIdleri, esTekrari, etiketSecimi, grupMetni, kartAdi, kartHatalari, katilimMetni, kayittakiFotolar, kucuk, saglikKayitlari, turkceSirala, yasBilgisi, yavrulari } from '../../alan/kurallar'
 import { FORM_ADI, type FormluTablo } from '../../alan/ogeler'
+import { sayimHatasi, sayimHazirla, sayimSorulari, type SayimSorusu } from '../../alan/sayim'
 import { bugun, tarihYaz } from '../../alan/tarih'
 import { yerEksik, YER_EKSIK } from '../../alan/yer'
 import { gorunen, hatSecenekleri, turAyari } from '../../alan/turAyari'
@@ -17,6 +18,7 @@ import { BosDurum } from '../../bilesenler/Durumlar'
 import { DuyuruAlanlari, GiristeGoster, type DuyuruMetni } from '../../bilesenler/Eylemler'
 import { Alan, bosalt, FormBolumu, FotoGir, GaleriGir, KartSec, Kutucuk, MetinGir, SayiGir, Secenekler, TarihGir } from '../../bilesenler/form'
 import { AlimGir } from '../../bilesenler/Grup'
+import { SayimAlanlari, SayimKararPenceresi } from '../../bilesenler/Sayim'
 import { YerGir } from '../../bilesenler/Yer'
 import { SaglikAlanlari, SebepGir, yeniSaglik } from '../../bilesenler/Saglik'
 import { useVeri } from '../../veri/Baglam'
@@ -338,12 +340,11 @@ function GrupFormu(p: FormProps<Grup>) {
         {ozel.evre(degis)}
       </FormBolumu>
       <FormBolumu baslik="Nereden alındı" aciklama={tekli ? `Toplam kendiliğinden hesaplanır. Bu türde ${tekli} tekli kart var, onları adetlere katma.` : 'Toplam kendiliğinden hesaplanır. Ölenleri buradan düşme, karttaki “Vefat etti”yi kullan.'}>
-        <AlimGir grup={g} degis={(alimlar) => degis({ alimlar })} yeniYerler={d.yeniYerler} yeniYer={form.yeniYer} />
+        <AlimGir grup={g} degis={(alimlar) => degis({ alimlar })} duzeltmeKaldir={() => degis({ duzeltmeler: undefined })} yeniYerler={d.yeniYerler} yeniYer={form.yeniYer} />
       </FormBolumu>
       {ozel.ozellikler(degis)}
       <FormBolumu baslik="Ayrıntılar">
         <Alan etiket="Fotoğraf" grup><FotoGir deger={g.gorsel} degis={(gorsel) => degis({ gorsel })} oran43 yapayZeka /></Alan>
-        <Alan etiket="Son sayım tarihi" grup><TarihGir deger={g.sonSayim} degis={(sonSayim) => degis({ sonSayim })} /></Alan>
         <Alan etiket="Not"><MetinGir uzun deger={g.not} degis={(not) => degis({ not })} /></Alan>
       </FormBolumu>
       {p.yeni && <YayinBolumu form={form} otomatik={otomatik} kapak={g.gorsel} kartId={g.id} />}
@@ -389,6 +390,8 @@ function GunlukFormu(p: FormProps<GunlukKaydi>) {
   const form = useForm('gunluk', p, () => '/gunluk')
   const { kayit: g, degis } = form
   const [ara, setAra] = useState('')
+  const [sorulan, setSorulan] = useState<{ kayit: GunlukKaydi; sorular: SayimSorusu[] }>()
+  const sayim = g.tur === 'sayim'
   const secili = g.kartIds ?? []
   const hepsi: (Kart | Grup)[] = [...v.kartlar, ...v.gruplar]
   const kartlar = hepsi
@@ -396,16 +399,23 @@ function GunlukFormu(p: FormProps<GunlukKaydi>) {
     .sort((a, b) => Number(secili.includes(b.id)) - Number(secili.includes(a.id)) || turkceSirala(kartAdi(a, v.turler), kartAdi(b, v.turler)))
   return (
     <Kabuk baslik={p.yeni ? 'Günlük ekle' : 'Günlük kaydını düzenle'} form={form}
-      kaydet={() => form.kaydet(() => i.kaydet('gunluk', { ...g, litre: g.tur === 'su' ? g.litre : undefined }))}>
+      kaydet={() => {
+        const kayit = sayimHazirla({ ...g, litre: g.tur === 'su' ? g.litre : undefined }, v)
+        const hata = sayimHatasi(kayit)
+        const sorular = hata ? [] : sayimSorulari(v, kayit, v.gunluk.find((x) => x.id === g.id))
+        if (sorular.length) setSorulan({ kayit, sorular })
+        else void form.kaydet(() => i.sayimKaydet(kayit), hata)
+      }}>
       <FormBolumu baslik="Kayıt">
         <Alan etiket="Türü" grup><Secenekler zorunlu secenekler={GUNLUK_TURU} deger={g.tur} degis={(tur) => tur && degis({ tur })} /></Alan>
         {g.tur === 'olum' && p.yeni && <p className="rounded-2xl bg-yuzey2 p-4">Kartı ya da grubu olan bir balık öldüyse kartındaki “Vefat etti” düğmesini kullan. Bu kayıt o zaman kendiliğinden eklenir.</p>}
         <Alan etiket="Tarih" grup><TarihGir zorunlu deger={g.tarih} degis={(tarih) => tarih && degis({ tarih })} tahminli /></Alan>
         {g.tur === 'su' && <Alan etiket="Değişen su"><SayiGir birim="litre" deger={g.litre} degis={(litre) => degis({ litre })} /></Alan>}
-        <Alan etiket="Açıklama"><MetinGir uzun deger={g.metin} degis={(metin) => degis({ metin })} /></Alan>
+        <Alan etiket={sayim ? 'Not' : 'Açıklama'}><MetinGir uzun deger={g.metin} degis={(metin) => degis({ metin })} /></Alan>
       </FormBolumu>
+      {sayim && <SayimAlanlari kayit={g} degis={degis} />}
       <FormBolumu baslik="Fotoğraflar"><GaleriGir deger={g.fotolar} degis={(f) => degis((x) => ({ fotolar: bosalt(f(x.fotolar ?? [])) }))} /></FormBolumu>
-      {hepsi.length > 0 && (
+      {!sayim && hepsi.length > 0 && (
         <FormBolumu baslik="İlgili balıklar">
           {hepsi.length > 8 && <input type="search" className="girdi" placeholder="Balık ara" aria-label="Balık ara" value={ara} onChange={(e) => setAra(e.target.value)} />}
           <div className="flex max-h-80 flex-wrap gap-2 overflow-y-auto p-0.5">
@@ -416,6 +426,7 @@ function GunlukFormu(p: FormProps<GunlukKaydi>) {
           </div>
         </FormBolumu>
       )}
+      {sorulan && <SayimKararPenceresi {...sorulan} mesgul={form.mesgul} kapat={() => setSorulan(undefined)} kaydet={(kararlar) => form.kaydet(() => i.sayimKaydet(sorulan.kayit, kararlar))} />}
     </Kabuk>
   )
 }

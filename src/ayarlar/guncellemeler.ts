@@ -16,6 +16,17 @@ export interface Guncelleme {
 
 export const GUNCELLEMELER: Guncelleme[] = [
   {
+    surum: '1.4.0',
+    baslik: 'Günlükte artık sayım var',
+    an: '2027-01-01T21:33:51Z',
+    ozet: 'Karides, neon ve salyangozların sayısı zamanla nasıl değişiyor, gör.',
+    yeni: [
+      'Günlüğe sayım eklendi: renk ya da çeşide göre kaç tane olduğu ve önceki sayımla farkı yazıyor.',
+      'Grup kartlarında son sayım ve sayım geçmişi görünüyor.',
+    ],
+    iyilestirme: ['Salyangozlarda yalnızca büyükler sayılıyor.'],
+  },
+  {
     surum: '1.3.0',
     baslik: 'Balıkların nereden geldiği artık tek dokunuşta',
     an: '2027-01-01T21:14:09Z',

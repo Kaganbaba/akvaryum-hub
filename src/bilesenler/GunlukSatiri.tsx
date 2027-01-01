@@ -1,13 +1,15 @@
-import { Baby, Droplets, Feather, Fish, HeartPulse, Leaf, Mountain, NotebookPen, Paintbrush, Plug, type LucideIcon } from 'lucide-react'
+import { Baby, ClipboardList, Droplets, Feather, Fish, HeartPulse, Leaf, Mountain, NotebookPen, Paintbrush, Plug, type LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { dosyaAdi, kartAdi } from '../alan/kurallar'
 import { tarihYaz } from '../alan/tarih'
 import { GUNLUK_TURU, type GunlukKaydi, type GunlukTuru } from '../alan/tipler'
 import { useOturum } from '../giris/Oturum'
 import { useVeri } from '../veri/Baglam'
+import { sayimBasligi } from '../alan/sayim'
 import { useBuyut } from './Buyutme'
 import { DuzenleSil, KartBagi } from './CanliKarti'
 import { Foto } from './Foto'
+import { SayimIcerigi } from './Sayim'
 import { Sure } from './Sure'
 
 export const GUNLUK_SIMGE: Record<GunlukTuru, { Simge: LucideIcon; renk: string }> = {
@@ -20,16 +22,17 @@ export const GUNLUK_SIMGE: Record<GunlukTuru, { Simge: LucideIcon; renk: string 
   ekipman: { Simge: Plug, renk: '#b8aef5' },
   bitki: { Simge: Leaf, renk: '#7fd58a' },
   saglik: { Simge: HeartPulse, renk: '#f2c14e' },
+  sayim: { Simge: ClipboardList, renk: '#c5e065' },
   not: { Simge: NotebookPen, renk: '#a8bdd3' },
 }
 
 /** `tasi`: günü belirsiz kaydın yerini değiştiren düğmeler. */
 export function GunlukSatiri({ kayit, kisa, tasi, ...li }: { kayit: GunlukKaydi; kisa?: boolean; tasi?: ReactNode } & React.ComponentProps<'li'>) {
-  const { v } = useVeri()
+  const { v, ham } = useVeri()
   const { admin } = useOturum()
   const buyut = useBuyut()
   const { Simge, renk } = GUNLUK_SIMGE[kayit.tur]
-  const ad = GUNLUK_TURU[kayit.tur]
+  const ad = kayit.tur === 'sayim' ? sayimBasligi(kayit, ham.turler) : GUNLUK_TURU[kayit.tur]
   const kartlar = [...v.kartlar, ...v.gruplar].filter((k) => kayit.kartIds?.includes(k.id))
   return (
     <li {...li} className="gunluk-satiri grid grid-cols-[2.75rem_1fr] gap-4 border-t border-cizgi py-5">
@@ -44,6 +47,7 @@ export function GunlukSatiri({ kayit, kisa, tasi, ...li }: { kayit: GunlukKaydi;
           </div>
           {admin && !kisa && <span className="-mt-1.5 flex shrink-0">{tasi}<DuzenleSil tablo="gunluk" kayit={kayit} ad={ad} /></span>}
         </div>
+        {kayit.tur === 'sayim' && <SayimIcerigi kayit={kayit} kisa={kisa} />}
         {kayit.metin && <p className={`mt-1 max-w-prose whitespace-pre-line ${kisa ? 'line-clamp-2' : ''}`}>{kayit.metin}</p>}
         {!kisa && kartlar.length > 0 && (
           <p className="mt-1 flex flex-wrap gap-x-5">
