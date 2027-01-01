@@ -2,6 +2,7 @@ import { HashRouter, Navigate, Route, Routes, useParams, type Location } from 'r
 import { ogeBul } from './alan/ogeler'
 import { BildirimSaglayici } from './bilesenler/Bildirim'
 import { BilgiKarti } from './bilesenler/BilgiKarti'
+import { Karsilama } from './bilesenler/Karsilama'
 import { BuyutmeSaglayici } from './bilesenler/Buyutme'
 import { BosDurum } from './bilesenler/Durumlar'
 import { EylemSaglayici } from './bilesenler/Eylemler'
@@ -13,6 +14,7 @@ import { Ayarlar } from './sayfalar/Ayarlar'
 import { Baliklar } from './sayfalar/Baliklar'
 import { Bitkiler } from './sayfalar/Bitkiler'
 import { Duyurular } from './sayfalar/Duyurular'
+import { Guncellemeler } from './sayfalar/Guncellemeler'
 import { Gunluk } from './sayfalar/Gunluk'
 import { Yonetim } from './sayfalar/yonetim/Yonetim'
 import { useVeri, VeriSaglayici } from './veri/Baglam'
@@ -45,6 +47,7 @@ function Sayfalar() {
           <Route path="/bitkiler" element={<Bitkiler />} />
           <Route path="/gunluk" element={<Gunluk />} />
           <Route path="/duyurular" element={<Duyurular />} />
+          <Route path="/guncellemeler/:surum?" element={<Guncellemeler />} />
           <Route path="/ayarlar" element={<Ayarlar />} />
           {admin && <Route path="/yonetim/*" element={<Yonetim />} />}
           <Route
@@ -60,6 +63,7 @@ function Sayfalar() {
         </Routes>
       </Yerlesim>
       {oge && <BilgiKarti key={oge.kayit.id} oge={oge} />}
+      <Karsilama beklet={!!kartId || konum.pathname.startsWith('/yonetim/')} />
     </EylemSaglayici>
   )
 }

@@ -33,18 +33,24 @@ Siteyi üye gözüyle görmek için **Profil simgesi > Üye görünümü**.
 
 1. Sağ alttaki **+** düğmesine bas, **Kart ekle**'yi seç.
 2. Türü seç. Zorunlu tek alan budur, boş bıraktıkların kartta `-` görünür.
-3. Fotoğrafları ekle: **Kart görseli** kapakta görünür, **Orijinal fotoğraf** gerçek çekimdir. **Açık tema görseli** isteğe bağlıdır: saydam ya da beyaz zeminli bir görsel yüklersen açık temada o görünür, yüklemezsen kart görseli yuvarlak köşeli bir fotoğraf olarak görünür.
+3. Fotoğrafları ekle: **Kart görseli** kapakta görünür, **Orijinal fotoğraf** gerçek çekimdir.
 4. Duyuru ya da günlük kaydı istiyorsan alttaki kutucukları işaretle, sonra **Kaydet**.
 
 - Neon ya da karides gibi tek tek izlemediklerin için **Grup** ekle. Kendi kartı olan balığı grubun adedine katma.
 - Balık öldüyse silme, kartındaki **Vefat etti** düğmesini kullan. Sebebi bir sağlık kaydına bağlayabilir, elle yazabilir ya da "Bilinmiyor" bırakabilirsin.
 - **Sağlık:** Kartta **Sağlık kaydı ekle**'ye bas. İyileşme tarihini girince balık yeniden "Sağlıklı" görünür.
-- **Aile:** Kartı olmayan balığın yalnızca adını yazabilirsin. Sonra adına basıp **Kart oluştur** ile kartını açarsın.
+- **Aile:** Kartı olmayan balığın yalnızca adını yazabilirsin. Sonra adına basıp **Kart oluştur** ile kartını açarsın. Birden fazla eş eklenebilir; bağlantı iki kartta birden kurulur, birini çıkarınca yalnızca o bağlantı kalkar.
 - **Fotoğraf geçmişi** kartın altından açılır; fotoğraf, tarih ve açıklama oradan da eklenir.
 - "Yeni" etiketi ilk 7 gün görünür, sonra kendiliğinden kalkar. Günü belli olmayan tarihte çıkmaz.
 - Silinenler **Yönetim > Çöp kutusu**'nda 30 gün durur.
 - Kapak görseli **Yönetim > Ana Sayfa**'dan değişir. En alttaki ad ve kuruluş tarihi de aynı sayfadaki **Alt bilgi** bölümündedir.
 - Sitenin adı `src/ayarlar/site.ts` dosyasındadır. El yazısı hâli bu ada özel çizildi (`src/varlik/elYazisi.ts`, yazı tipi Birthstone, SIL Open Font License); ad değişirse yenisi çizilene kadar düz yazıyla görünür.
+
+## Duyurular ve güncellemeler
+
+- Okunmamış duyuruların sayısı menüde kırmızı görünür, Duyurular açılınca kalkar. Okundu bilgisi kişinin hesabında durur, bütün cihazlarında geçerlidir.
+- **Girişte göster** işaretli duyuru, siteye giren herkesin karşısına bir kez çıkar. İşaretlemezsen yalnızca Duyurular'da durur. Kendi yayınladığın duyuru sana çıkmaz; nasıl görüneceğine **Önizle** ile bak.
+- Sitenin yenilikleri **Profil simgesi > Güncellemeler** sayfasındadır, en alttaki sürüm numarası da oraya götürür. Notlar `src/ayarlar/guncellemeler.ts` dosyasında durur.
 
 ## Yedek ve ücretsiz sınırlar
 

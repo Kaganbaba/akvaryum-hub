@@ -10,16 +10,16 @@ import { Foto } from './Foto'
 import { Sure } from './Sure'
 
 export const GUNLUK_SIMGE: Record<GunlukTuru, { Simge: LucideIcon; renk: string }> = {
-  su: { Simge: Droplets, renk: 'light-dark(#0b5f9e, #7cc4f5)' },
-  temizlik: { Simge: Paintbrush, renk: 'light-dark(#0b6b62, #57d3c3)' },
-  olum: { Simge: Feather, renk: 'light-dark(#565d66, #b9c1ca)' },
-  yeni: { Simge: Fish, renk: 'light-dark(#a3420f, #ff9f73)' },
-  yavru: { Simge: Baby, renk: 'light-dark(#a02a68, #f59ac6)' },
-  dekor: { Simge: Mountain, renk: 'light-dark(#7a5418, #d9b27a)' },
-  ekipman: { Simge: Plug, renk: 'light-dark(#5a4ba6, #b8aef5)' },
-  bitki: { Simge: Leaf, renk: 'light-dark(#2d6e2f, #7fd58a)' },
-  saglik: { Simge: HeartPulse, renk: 'light-dark(#8a6100, #f2c14e)' },
-  not: { Simge: NotebookPen, renk: 'light-dark(#3c5068, #a8bdd3)' },
+  su: { Simge: Droplets, renk: '#7cc4f5' },
+  temizlik: { Simge: Paintbrush, renk: '#57d3c3' },
+  olum: { Simge: Feather, renk: '#b9c1ca' },
+  yeni: { Simge: Fish, renk: '#ff9f73' },
+  yavru: { Simge: Baby, renk: '#f59ac6' },
+  dekor: { Simge: Mountain, renk: '#d9b27a' },
+  ekipman: { Simge: Plug, renk: '#b8aef5' },
+  bitki: { Simge: Leaf, renk: '#7fd58a' },
+  saglik: { Simge: HeartPulse, renk: '#f2c14e' },
+  not: { Simge: NotebookPen, renk: '#a8bdd3' },
 }
 
 export function GunlukSatiri({ kayit, kisa }: { kayit: GunlukKaydi; kisa?: boolean }) {

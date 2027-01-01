@@ -1,4 +1,5 @@
 import { strFromU8, strToU8, unzipSync, Zip, ZipPassThrough } from 'fflate'
+import { simdiIso } from '../alan/saat'
 import { TABLOLAR, type Veri } from '../alan/tipler'
 import type { Depo, FotoBoyu } from './depo'
 
@@ -17,7 +18,7 @@ export async function yedekOlustur(depo: Depo, veri: Veri): Promise<Blob> {
     zip.add(d)
     d.push(icerik, true)
   }
-  ekle('veri.json', strToU8(JSON.stringify({ bicim: BICIM, surum: SURUM, tarih: new Date().toISOString(), veri })))
+  ekle('veri.json', strToU8(JSON.stringify({ bicim: BICIM, surum: SURUM, tarih: simdiIso(), veri })))
   for (const f of veri.fotolar)
     for (const boy of ['buyuk', 'kucuk'] as const) {
       const b = await depo.fotoOku(f.id, boy)

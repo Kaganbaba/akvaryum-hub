@@ -1,5 +1,6 @@
 import { aralikYaz, belirsiz, bugun, gunFarki, gunOnceYaz, isodan, kesinOnce, tarihYaz, type EsnekTarih } from './tarih'
-import type { Degisiklik, FotoRef, Grup, GunlukKaydi, Kart, Kayit, SaglikKaydi, SiteAyarlari, TabloAdi, Tur, Veri } from './tipler'
+import { simdi as suAn } from './saat'
+import type { Degisiklik, DisBalik, FotoRef, Grup, GunlukKaydi, Kart, Kayit, SaglikKaydi, SiteAyarlari, TabloAdi, Tur, Veri } from './tipler'
 import { CINSIYET } from './tipler'
 
 export const kucuk = (s: string) => s.toLocaleLowerCase('tr')
@@ -35,10 +36,10 @@ export const surenHastalik = (k: Kart) => saglikSirasi(saglikKayitlari(k).filter
 export const saglikDurumu = (k: Kart) => (k.vefat ? 'Vefat etti' : surenHastalik(k) ? 'Hasta' : 'Sağlıklı')
 export const olumKaydi = (k: Kart) => (k.vefat?.saglikId ? saglikKayitlari(k).find((s) => s.id === k.vefat!.saglikId) : undefined)
 
-/** Kaydedilmeden önce: eski notlar taşınır, ölüm sebebi bağlı sağlık kaydıyla aynı adı taşır. */
+/** Kaydedilmeden önce: eski notlar ve tek eş yeni biçime geçer, ölüm sebebi bağlı sağlık kaydıyla aynı adı taşır. */
 export function kartHazirla(k: Kart): Kart {
   const hastaliklar = saglikKayitlari(k)
-  const y: Kart = { ...k, hastaliklar: hastaliklar.length ? hastaliklar : undefined, saglik: undefined }
+  const y: Kart = { ...esKoy(k, esIdleri(k)), hastaliklar: hastaliklar.length ? hastaliklar : undefined, saglik: undefined }
   if (k.vefat?.saglikId) {
     const s = olumKaydi(k)
     y.vefat = s ? { ...k.vefat, sebep: { ...k.vefat.sebep, deger: s.baslik } } : { ...k.vefat, saglikId: undefined }
@@ -91,18 +92,34 @@ export function yetiskinOzeti(v: Veri, turId: string): YetiskinOzeti {
 
 // ---- Aile ----
 
-/** Eş bağlantısını karşılıklı tutar: değişmesi gereken diğer kartları döndürür. */
+const tekil = <T,>(l: (T | undefined)[]) => [...new Set(l)].filter((x): x is T => x !== undefined)
+/** Kartı olan eşler; tek eşli eski kayıtlar da okunur. */
+export const esIdleri = (k: Kart) => tekil([...(k.esIds ?? []), k.esId])
+/** Yalnızca adı yazılı eşler. */
+export const esAdListesi = (k: Kart): DisBalik[] => [...(k.esAdlari ?? []), ...(k.esAd && !k.esAdlari?.some((e) => e.id === k.esAd!.id) ? [k.esAd] : [])]
+const esKoy = (k: Kart, idler: string[]): Kart => {
+  const adlar = esAdListesi(k)
+  return { ...k, esIds: idler.length ? idler : undefined, esAdlari: adlar.length ? adlar : undefined, esId: undefined, esAd: undefined }
+}
+
+/** Adı yazılı eşin kartı bağlanınca adı ikinci kez görünmesin. Notu varsa silinmez. */
+const adiniSil = (k: Kart, es: Kart): Kart => {
+  const adlar = esAdListesi(k).filter((e) => e.not || !es.ad || kucuk(e.ad.trim()) !== kucuk(es.ad.trim()))
+  return { ...k, esAd: undefined, esAdlari: adlar }
+}
+
+/** Eş bağlantısını karşılıklı tutar: yalnızca eklenen ya da çıkarılan bağlantı diğer kartta da değişir. */
 export function esleriDuzenle(kartlar: Kart[], yeni: Kart): Kart[] {
-  const degisen: Kart[] = []
-  for (const k of kartlar) {
-    if (k.id === yeni.id) continue
-    if (k.id === yeni.esId) {
-      if (k.esId !== yeni.id) degisen.push({ ...k, esId: yeni.id, esAd: undefined })
-    } else if (k.esId && (k.esId === yeni.id || k.esId === yeni.esId)) {
-      degisen.push({ ...k, esId: undefined })
-    }
-  }
-  return degisen
+  const eski = kartlar.find((k) => k.id === yeni.id)
+  const onceki = eski ? esIdleri(eski) : []
+  const simdiki = esIdleri(yeni)
+  return kartlar.flatMap((k) => {
+    if (k.id === yeni.id) return []
+    const idler = esIdleri(k)
+    const bagli = idler.includes(yeni.id)
+    if (simdiki.includes(k.id)) return bagli ? [] : esKoy(adiniSil(k, yeni), [...idler, yeni.id])
+    return bagli && onceki.includes(k.id) ? esKoy(k, idler.filter((x) => x !== yeni.id)) : []
+  })
 }
 
 export const yavrulari = (kartlar: Kart[], id: string) =>
@@ -124,12 +141,23 @@ export function yavrulariDuzenle(kartlar: Kart[], ebeveyn: Kart, idler: string[]
   })
 }
 
+/** Aynı eş hem kartıyla hem adıyla ya da iki kez adıyla yazıldıysa uyarır. */
+export function esTekrari(kartlar: Kart[], kart: Kart) {
+  const duz = (ad?: string) => kucuk(ad?.trim() ?? '')
+  const gorulen = new Set(kartlar.filter((k) => esIdleri(kart).includes(k.id)).map((k) => duz(k.ad)))
+  for (const e of esAdListesi(kart)) {
+    if (gorulen.has(duz(e.ad))) return `${e.ad.trim()} zaten eşleri arasında.`
+    gorulen.add(duz(e.ad))
+  }
+  return ''
+}
+
 export function kartHatalari(kartlar: Kart[], kart: Kart): string[] {
   const h: string[] = []
   if (!kart.turId) h.push('Tür seçmelisin.')
   const anne = kart.anneId?.deger
   const baba = kart.babaId?.deger
-  if (kart.esId === kart.id) h.push('Bir balık kendi eşi olamaz.')
+  if (esIdleri(kart).includes(kart.id)) h.push('Bir balık kendi eşi olamaz.')
   if (anne === kart.id || baba === kart.id) h.push('Bir balık kendi annesi ya da babası olamaz.')
   else {
     if (anne && anne === baba) h.push('Anne ve baba aynı balık olamaz.')
@@ -181,7 +209,7 @@ export function yasBilgisi(k: Kart, simdi = bugun()): { ad: string; deger: strin
 
 const YENI_GUN = 7
 /** İlk 7 gün: alınanda geliş gününden, doğanda kartın eklenme anından itibaren. */
-export function yeniMi(k: Kart, an = Date.now()) {
+export function yeniMi(k: Kart, an = suAn()) {
   if (k.vefat) return false
   if (k.gelis === 'dogum') return an - Date.parse(k.olusturma) < YENI_GUN * 864e5
   if (!k.gelisTarihi || belirsiz(k.gelisTarihi)) return false
@@ -254,7 +282,7 @@ export const alanYaz = (bayt: number) => {
 }
 
 export const COP_SURESI_GUN = 30
-export const copKalanGun = (silindi: string, simdi = Date.now()) =>
+export const copKalanGun = (silindi: string, simdi = suAn()) =>
   Math.ceil(COP_SURESI_GUN - (simdi - new Date(silindi).getTime()) / 864e5)
 
 /** Kaydı tamamen siler ve ona giden bağlantıları temizler. */
@@ -262,12 +290,11 @@ export function kaliciSilme(v: Veri, tablo: TabloAdi, id: string): Degisiklik[] 
   const d: Degisiklik[] = [{ tablo, sil: id } as Degisiklik]
   if (tablo !== 'kartlar') return d
   for (const k of v.kartlar) {
-    if (k.id === id || ![k.esId, k.anneId?.deger, k.babaId?.deger].includes(id)) continue
+    if (k.id === id || ![...esIdleri(k), k.anneId?.deger, k.babaId?.deger].includes(id)) continue
     d.push({
       tablo: 'kartlar',
       koy: {
-        ...k,
-        esId: k.esId === id ? undefined : k.esId,
+        ...(esIdleri(k).includes(id) ? esKoy(k, esIdleri(k).filter((x) => x !== id)) : k),
         anneId: k.anneId?.deger === id ? undefined : k.anneId,
         babaId: k.babaId?.deger === id ? undefined : k.babaId,
       },

@@ -1,11 +1,10 @@
 import { Feather, Pencil, Star, Trash2 } from 'lucide-react'
 import { memo } from 'react'
 import { gelisYazisi, goster } from '../alan/kurallar'
-import { duzenleYolu, ogeAcikGorseli, ogeAdi, ogeGorseli, type FormluTablo, type Oge } from '../alan/ogeler'
+import { duzenleYolu, ogeAdi, ogeGorseli, type FormluTablo, type Oge } from '../alan/ogeler'
 import { tarihYaz } from '../alan/tarih'
 import { CINSIYET, KONUM, type Kart, type Tablolar, type Veri } from '../alan/tipler'
 import { useOturum } from '../giris/Oturum'
-import { useAcikTema } from '../tasarim/tema'
 import { useVeri } from '../veri/Baglam'
 import { useCalistir } from './Bildirim'
 import { KartEtiketleri } from './Etiketler'
@@ -66,16 +65,13 @@ export const CanliKarti = memo(function CanliKarti({ oge }: { oge: Oge }) {
   const ad = ogeAdi(oge, v)
   const vefat = oge.tablo === 'kartlar' && oge.kayit.vefat
   const yildiz = oge.tablo === 'kartlar' && !!oge.kayit.yildiz
-  const acik = useAcikTema()
-  const acikGorsel = acik ? ogeAcikGorseli(oge) : undefined
-  const gorsel = acikGorsel ?? ogeGorseli(oge)
   const alt = altYazi(oge, v, ad)
   return (
     <article className="min-w-0">
       <KartBagi id={oge.kayit.id} className={`canli-kart block ${vefat ? 'anisina' : ''}`}>
-        <span className={`eser ${acikGorsel ? 'acik-zemin' : gorsel ? 'fotolu' : ''}`}>
+        <span className="eser">
           <span className="eser-ic block">
-            <Foto id={gorsel?.fotoId} alt={ad} />
+            <Foto id={ogeGorseli(oge)?.fotoId} alt={ad} />
           </span>
           {vefat && <Feather size={18} strokeWidth={1.5} className="anma" aria-label="Anısına" />}
           {oge.tablo === 'kartlar' && <KartEtiketleri kart={oge.kayit} />}

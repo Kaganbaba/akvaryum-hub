@@ -1,19 +1,23 @@
 // Yalnızca testlerde src/baglanti.ts'in yerine geçer. Firebase'e hiç bağlanmaz.
 import { epostaDuzelt, IZIN_YOK, type GirisKatmani, type Kisi, type OturumDurumu } from '../../src/giris/katman'
+import type { Okunma } from '../../src/alan/okunma'
 import { YerelDepo } from './yerelDepo'
 
 export const depo = new YerelDepo()
 
 const gun = (n: number) => new Date(Date.UTC(2026, 5, 16, 20, 39) + n * 864e5).toISOString()
-const ILK: Kisi[] = [
-  { eposta: 'ana@ornek.test', rol: 'admin', ana: true, ad: 'Deneme Yönetici', uyelik: gun(-30), sonGiris: gun(0) },
-  { eposta: 'cok.uzun.bir.eposta.adresi.deneme@ornek.test', rol: 'uye', ad: 'Deneme Üye', uyelik: gun(-20), sonGiris: gun(-3) },
-  { eposta: 'uye@ornek.test', rol: 'uye', ad: 'Ikinci Üye', uyelik: gun(-10), sonGiris: gun(-1) },
+type SahteKisi = Kisi & Okunma
+// Testler karşılama penceresine takılmasın diye kişiler bütün sürümleri görmüş sayılır.
+const gorulenSurum = '99.0.0'
+const ILK: SahteKisi[] = [
+  { eposta: 'ana@ornek.test', rol: 'admin', ana: true, ad: 'Deneme Yönetici', uyelik: gun(-30), sonGiris: gun(0), gorulenSurum },
+  { eposta: 'cok.uzun.bir.eposta.adresi.deneme@ornek.test', rol: 'uye', ad: 'Deneme Üye', uyelik: gun(-20), sonGiris: gun(-3), gorulenSurum },
+  { eposta: 'uye@ornek.test', rol: 'uye', ad: 'Ikinci Üye', uyelik: gun(-10), sonGiris: gun(-1), gorulenSurum },
 ]
-const al = (): Kisi[] => JSON.parse(localStorage.getItem('sahte.kisiler') ?? 'null') ?? ILK
+const al = (): SahteKisi[] => JSON.parse(localStorage.getItem('sahte.kisiler') ?? 'null') ?? ILK
 const dinleyenler = new Set<() => void>()
 const haberVer = () => dinleyenler.forEach((d) => d())
-const koy = (l: Kisi[]) => {
+const koy = (l: SahteKisi[]) => {
   localStorage.setItem('sahte.kisiler', JSON.stringify(l))
   haberVer()
 }
@@ -67,6 +71,9 @@ export const giris: GirisKatmani = {
     mesaj = undefined
     sessionStorage.removeItem('sahte.oturum')
     haberVer()
+  },
+  async okunduYaz(duyurular, surum) {
+    koy(al().map((k) => (k.eposta === ben() ? { ...k, okunanDuyurular: [...new Set([...(k.okunanDuyurular ?? []), ...duyurular])], ...(surum && { gorulenSurum: surum }) } : k)))
   },
   kisileriDinle: (haber) => dinle(al, haber),
   async kisiEkle(metin, renk) {

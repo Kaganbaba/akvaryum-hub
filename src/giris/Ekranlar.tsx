@@ -7,7 +7,7 @@ import balik from '../varlik/lepistes-erkek.webp'
 /** Giriş ekranının sahnesi. Burada özel hiçbir içerik bulunmaz. */
 function GirisSahnesi({ children }: { children: ReactNode }) {
   return (
-    <main className="giris-sahne" data-tema="koyu">
+    <main className="giris-sahne">
       <img src={balik} alt="" width="1200" height="900" fetchPriority="high" />
       <div className="giris-ic">
         <h1><ElYazisi /></h1>

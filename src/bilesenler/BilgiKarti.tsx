@@ -2,11 +2,10 @@ import { Feather, Image, ImagePlus, Images, Pencil, Trash2, Undo2, X } from 'luc
 import { useLayoutEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { dosyaAdi, goster, olumKaydi, olumSebebi, tahminYaz, yasBilgisi } from '../alan/kurallar'
-import { duzenleYolu, ogeAcikGorseli, ogeAdi, ogeGorseli, type Oge } from '../alan/ogeler'
+import { duzenleYolu, ogeAdi, ogeGorseli, type Oge } from '../alan/ogeler'
 import { isodan, tarihYaz } from '../alan/tarih'
 import { BITKI_DURUM, CINSIYET, EVRE, GELIS, HAT, HIZ, ISIK, KONUM, type FotoRef, type Kart, type SaglikKaydi } from '../alan/tipler'
 import { useOturum } from '../giris/Oturum'
-import { useAcikTema } from '../tasarim/tema'
 import { useVeri } from '../veri/Baglam'
 import { AileBolumu } from './Aile'
 import { Alan, Alanlar, BAG, Bolum } from './bilgi'
@@ -41,15 +40,11 @@ export function BilgiKarti({ oge }: { oge: Oge }) {
   const ad = ogeAdi(oge, v)
   const kart = oge.tablo === 'kartlar' ? oge.kayit : undefined
   const tur = oge.tablo === 'bitkiler' ? undefined : v.turler.find((t) => t.id === oge.kayit.turId)?.ad
-  const acik = useAcikTema()
-  const acikGorsel = acik ? ogeAcikGorseli(oge) : undefined
-  const kapak = acikGorsel ?? ogeGorseli(oge)
+  const kapak = ogeGorseli(oge)
   const orijinal = kart?.gorsel ? kart.orijinal : undefined
   const galeri = [kapak, ...(kart?.galeri ?? [])].filter((f, n, l): f is FotoRef => !!f && l.findIndex((x) => x?.fotoId === f.fotoId) === n)
   const ana = galeri.find((f) => f.fotoId === secili) ?? kapak
   const orijinalde = orijinalAcik && !!orijinal && ana === kapak
-  // Açık zeminli görsel pencereye karışır; diğerleri koyu bir sahnede durur.
-  const aydinlik = !!acikGorsel && ana === acikGorsel && !orijinalde
 
   const hepsi = [kapak, orijinal, ...galeri.slice(1)].filter((f): f is FotoRef => !!f)
   const buyukler = (l: FotoRef[]): BuyukFoto[] =>
@@ -80,7 +75,7 @@ export function BilgiKarti({ oge }: { oge: Oge }) {
           <button type="button" aria-label="Kapat" onClick={kapat} className="ustte-dugme absolute top-5 right-5 w-11"><X size={22} /></button>
         </div>
 
-        <div className={`sahne ${aydinlik ? 'acik-zemin' : ''}`} data-tema={acik && !aydinlik ? 'koyu' : undefined}>
+        <div className="sahne">
           <div className="sahne-ic">
             <Foto key={ana?.fotoId} id={ana?.fotoId} boy="buyuk" alt={ad} className={kart?.vefat ? 'vefat-renklen' : ''} />
             {orijinal && (
@@ -97,7 +92,7 @@ export function BilgiKarti({ oge }: { oge: Oge }) {
               onClick={() => buyut(buyukler(hepsi), hepsi.findIndex((f) => f === (orijinalde ? orijinal : ana)))}
             />
           )}
-          {ana?.yapayZeka && !orijinalde && <span className={`pointer-events-none absolute right-4 bottom-2.5 text-sm ${aydinlik ? 'text-yazi2' : 'text-[#a9b3bd]'}`}>Yapay zekayla düzenlendi</span>}
+          {ana?.yapayZeka && !orijinalde && <span className="pointer-events-none absolute right-4 bottom-2.5 text-sm text-[#a9b3bd]">Yapay zekayla düzenlendi</span>}
         </div>
 
         <div className="px-5 pt-6 pb-10 sm:px-10">

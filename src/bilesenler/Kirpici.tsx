@@ -5,7 +5,7 @@ import { Pencere } from './Pencere'
 const sinirla = (n: number, a: number, b: number) => Math.min(b, Math.max(a, n))
 
 /** 4:3 kırpma. Uzaklaştırınca fotoğrafın tamamı siyah zemine sığar. */
-export function Kirpici({ dosya, acik, tamam, kapat }: { dosya: Blob; acik?: boolean; tamam: (k: Kirpma) => void; kapat: () => void }) {
+export function Kirpici({ dosya, tamam, kapat }: { dosya: Blob; tamam: (k: Kirpma) => void; kapat: () => void }) {
   const [resim, setResim] = useState<{ adres: string; g: number; y: number }>()
   const [k, setK] = useState<Kirpma>({ yakinlik: 1, x: 0, y: 0 })
   const cerceve = useRef<HTMLDivElement>(null)
@@ -50,7 +50,7 @@ export function Kirpici({ dosya, acik, tamam, kapat }: { dosya: Blob; acik?: boo
     <Pencere baslik="Fotoğrafı kırp" kapat={kapat} genis>
       <div
         ref={cerceve}
-        className={`relative mx-auto aspect-[4/3] w-[min(100%,60dvh*4/3)] cursor-grab touch-none overflow-hidden rounded-xl active:cursor-grabbing ${acik ? 'bg-white' : 'bg-black'}`}
+        className="relative mx-auto aspect-[4/3] w-[min(100%,60dvh*4/3)] cursor-grab touch-none overflow-hidden rounded-xl bg-black active:cursor-grabbing"
         onPointerDown={(e) => {
           e.currentTarget.setPointerCapture(e.pointerId)
           parmaklar.current.set(e.pointerId, { x: e.clientX, y: e.clientY })

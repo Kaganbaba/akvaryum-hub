@@ -1,4 +1,4 @@
-import { ChevronDown, Eye, LogOut, Settings, SlidersHorizontal, UserPlus, Users } from 'lucide-react'
+import { ChevronDown, Eye, LogOut, Settings, SlidersHorizontal, Sparkles, UserPlus, Users } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { kisiAdi } from '../alan/kisi'
@@ -37,6 +37,7 @@ export function ProfilMenusu({ kok }: { kok: string }) {
       >
         <p className="mb-1 flex items-center gap-3 border-b border-cizgi px-3 pt-1 pb-3 font-semibold"><KisiResmi kisi={kullanici} /><span className="min-w-0 wrap-anywhere">{kisiAdi(kullanici)}</span></p>
         <Link to="/ayarlar" className={SATIR} aria-current={secili('/ayarlar')} onClick={kapat}><Settings {...simge} /> Ayarlar</Link>
+        <Link to="/guncellemeler" className={SATIR} aria-current={secili('/guncellemeler')} onClick={kapat}><Sparkles {...simge} /> Güncellemeler</Link>
         {admin && (
           <>
             <button type="button" className={SATIR} aria-expanded={liste} aria-controls="menu-kisileri" onClick={() => setListe(!liste)}>

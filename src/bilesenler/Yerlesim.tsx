@@ -1,6 +1,7 @@
 import { BookOpen, Fish, House, Leaf, Megaphone, type LucideIcon } from 'lucide-react'
 import { useLayoutEffect, useRef, type CSSProperties, type ReactNode } from 'react'
 import { Link, type Location } from 'react-router'
+import { okunmamislar } from '../alan/okunma'
 import { SITE } from '../ayarlar/site'
 import { useOturum } from '../giris/Oturum'
 import { useVeri } from '../veri/Baglam'
@@ -18,15 +19,14 @@ const MENU: { yol: string; ad: string; Simge: LucideIcon; ton: string }[] = [
 ]
 
 const YeniSayisi = ({ n }: { n: number }) =>
-  n > 0 && <span className="ml-1.5 inline-grid h-5 min-w-5 place-items-center rounded-full bg-vurgu px-1.5 text-xs leading-none font-bold text-vurguustu" aria-label={`${n} yeni`}>{n}</span>
+  n > 0 && <span className="ml-1.5 inline-grid h-5 min-w-5 place-items-center rounded-full bg-(--bildirim) px-1.5 text-xs leading-none font-bold text-white" aria-label={`${n} yeni`}>{n}</span>
 
 export function Yerlesim({ konum, children }: { konum: Location; children: ReactNode }) {
   const kok = `/${konum.pathname.split('/')[1]}`
   const ton = MENU.find((m) => m.yol === kok)?.ton ?? 'notr'
   const { v } = useVeri()
   const { admin, kullanici, uyeGorunumu, uyeGorunumuSec } = useOturum()
-  const gorulen = v.gorulenler.find((g) => g.id === kullanici.id)?.duyuruIds ?? []
-  const yeniDuyuru = admin ? 0 : v.duyurular.filter((d) => !gorulen.includes(d.id)).length
+  const yeniDuyuru = okunmamislar(v.duyurular, kullanici).length
   const formda = /^\/yonetim\/(ekle|duzenle)\//.test(konum.pathname)
   const icerik = useRef<HTMLElement>(null)
   const ilk = useRef(true)
@@ -59,7 +59,7 @@ export function Yerlesim({ konum, children }: { konum: Location; children: React
   }, [konum.pathname.startsWith('/baliklar') ? kok : konum.pathname])
 
   useLayoutEffect(() => {
-    const ad = MENU.find((m) => m.yol === kok)?.ad ?? { '/yonetim': 'Yönetim', '/ayarlar': 'Ayarlar' }[kok]
+    const ad = MENU.find((m) => m.yol === kok)?.ad ?? { '/yonetim': 'Yönetim', '/ayarlar': 'Ayarlar', '/guncellemeler': 'Güncellemeler' }[kok]
     document.title = ad && kok !== '/' ? `${ad} | ${SITE.ad}` : SITE.ad
   }, [kok])
 
@@ -104,7 +104,7 @@ export function Yerlesim({ konum, children }: { konum: Location; children: React
         {children}
       </main>
 
-      <AltBilgi className={admin && !formda ? 'pb-36 lg:pb-24 min-[1400px]:pb-8' : uyeGorunumu ? 'pb-36 lg:pb-20' : 'pb-20 lg:pb-8'} />
+      <AltBilgi className={admin && !formda ? 'pb-36 lg:pb-28 min-[1400px]:pb-8' : uyeGorunumu ? 'pb-36 lg:pb-20' : 'pb-20 lg:pb-8'} />
 
       {admin && !formda && <EkleDugmesi />}
       {uyeGorunumu && <button type="button" className="gorunum-cubugu" onClick={() => uyeGorunumuSec(false)}>Üye görünümündesin · <span className="font-semibold text-vurgu">Kapat</span></button>}

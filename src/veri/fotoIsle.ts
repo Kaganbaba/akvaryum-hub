@@ -25,12 +25,12 @@ export interface Kirpma {
 const jpeg = (t: HTMLCanvasElement, kalite: number) =>
   new Promise<Blob>((tamam, red) => t.toBlob((b) => (b ? tamam(b) : red(new Error('Fotoğraf işlenemedi.'))), 'image/jpeg', kalite))
 
-function tuval(g: number, y: number, zemin = '#000') {
+function tuval(g: number, y: number) {
   const t = document.createElement('canvas')
   t.width = Math.round(g)
   t.height = Math.round(y)
   const c = t.getContext('2d')!
-  c.fillStyle = zemin
+  c.fillStyle = '#000'
   c.fillRect(0, 0, t.width, t.height)
   c.imageSmoothingQuality = 'high'
   return { t, c }
@@ -77,10 +77,10 @@ export function yerlesim(g: number, y: number, k: Kirpma) {
 }
 
 /**
- * `zemin`: saydam yerlerin ve boşlukların rengi; verilmezse siyah.
+ * Saydam yerler ve boşluklar siyah olur.
  * Büyük ve küçük boyu üretir. Görsel yeniden çizildiği için konum dahil bütün gizli bilgiler (EXIF) düşer.
  */
-export async function fotoIsle(dosya: Blob, kirpma?: Kirpma, zemin?: string): Promise<IslenmisFoto> {
+export async function fotoIsle(dosya: Blob, kirpma?: Kirpma): Promise<IslenmisFoto> {
   const bilgi = await exifr.parse(dosya, ['DateTimeOriginal']).catch(() => undefined)
   // Fotoğraftaki saat çekildiği yerin saatidir; başka dilime çevrilmez.
   const d = bilgi?.DateTimeOriginal
@@ -90,12 +90,12 @@ export async function fotoIsle(dosya: Blob, kirpma?: Kirpma, zemin?: string): Pr
   if (kirpma) {
     const k = yerlesim(resim.width, resim.height, kirpma)
     const en = Math.min(BUYUK, Math.max(400, (4 / k.en) * resim.width))
-    b = tuval(en, en * 0.75, zemin)
+    b = tuval(en, en * 0.75)
     const o = en / 4
     b.c.drawImage(resim, k.sol * o, k.ust * o, k.en * o, k.boy * o)
   } else {
     const o = Math.min(1, BUYUK / Math.max(resim.width, resim.height))
-    b = tuval(resim.width * o, resim.height * o, zemin)
+    b = tuval(resim.width * o, resim.height * o)
     b.c.drawImage(resim, 0, 0, b.t.width, b.t.height)
   }
   resim.close()

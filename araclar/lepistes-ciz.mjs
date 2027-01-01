@@ -127,9 +127,4 @@ async function yaz(ad, o) {
   writeFileSync(new URL(`../src/varlik/${ad}.webp`, import.meta.url), Buffer.from(veri, 'base64'))
 }
 await yaz('lepistes-erkek', erkek)
-// Açık tema: zemin saydam, parıltı yok; yarı saydam yerler açık zeminde solmasın diye daha dolgun.
-await yaz('lepistes-erkek-acik', {
-  ...erkek, zemin: undefined, isilti: 0, bas: '#7f9fa6', sirt: '#158fe0',
-  kuyrukRenk: [[0, '#12b9f0'], [0.32, '#1268ff'], [0.62, '#0c3fd6'], [0.84, '#12b4da'], [1, '#4fd3ea', 0.95]],
-})
 await tarayici.close()

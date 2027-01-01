@@ -1,3 +1,4 @@
+import { simdiIso } from './saat'
 import type { EsnekTarih } from './tarih'
 
 export interface Kayit {
@@ -73,10 +74,15 @@ export interface Kart extends Kayit {
   /** Alınma ya da doğum tarihi; hangisi olduğunu `gelis` belirler. */
   gelisTarihi?: EsnekTarih
   nereden?: string
+  /** Eşleri; bağlantı iki kartta da durur. Okurken esIdleri kullanılır. */
+  esIds?: string[]
+  /** Kartı olmayan eşler. */
+  esAdlari?: DisBalik[]
+  /** Tek eşli eski biçim. Kart ilk kaydedilince esIds ve esAdlari alanlarına geçer. */
   esId?: string
+  esAd?: DisBalik
   anneId?: Tahminli<string>
   babaId?: Tahminli<string>
-  esAd?: DisBalik
   anneAd?: DisBalik
   babaAd?: DisBalik
   yavruAdlari?: DisBalik[]
@@ -89,7 +95,7 @@ export interface Kart extends Kayit {
   saglik?: { tarih?: EsnekTarih; metin: string }[]
   hastaliklar?: SaglikKaydi[]
   gorsel?: FotoRef
-  /** Açık temada kart görselinin yerine geçer. Beyaz zeminle saklanır, sayfaya karışır. */
+  /** Kalkan açık temanın görseli: artık gösterilmez, yüklenmiş olanlar durur. */
   gorselAcik?: FotoRef
   orijinal?: FotoRef
   galeri?: FotoRef[]
@@ -141,6 +147,8 @@ export interface Duyuru extends Kayit {
   kapak?: FotoRef
   kartId?: string
   sabit?: boolean
+  /** Herkesin karşısına girişte bir kez çıkar. */
+  giristeGoster?: boolean
 }
 
 /** Akvaryumun hikâyesindeki önemli tarih. */
@@ -153,6 +161,7 @@ export interface Olay extends Kayit {
 export interface SiteAyarlari extends Kayit {
   kapakTuru?: 'cizim' | 'foto'
   kapakFoto?: FotoRef
+  /** Artık gösterilmez, yüklenmiş olan durur. */
   kapakFotoAcik?: FotoRef
   kapakCumlesi?: string
   hikaye?: string
@@ -160,11 +169,6 @@ export interface SiteAyarlari extends Kayit {
   /** Alt bilgide görünen ad ve kuruluş tarihi. */
   sahip?: string
   kurulus?: EsnekTarih
-}
-
-/** Bir kullanıcının gördüğü duyurular; kimliği kullanıcınınkidir. Yalnızca cihazda tutulur. */
-export interface Gorulen extends Kayit {
-  duyuruIds: string[]
 }
 
 export interface FotoBilgisi extends Kayit {
@@ -183,12 +187,11 @@ export interface Tablolar {
   duyurular: Duyuru
   olaylar: Olay
   ayarlar: SiteAyarlari
-  gorulenler: Gorulen
   fotolar: FotoBilgisi
 }
 export type TabloAdi = keyof Tablolar
 export const TABLOLAR: TabloAdi[] = [
-  'turler', 'kartlar', 'gruplar', 'bitkiler', 'gunluk', 'duyurular', 'olaylar', 'ayarlar', 'gorulenler', 'fotolar',
+  'turler', 'kartlar', 'gruplar', 'bitkiler', 'gunluk', 'duyurular', 'olaylar', 'ayarlar', 'fotolar',
 ]
 export type Veri = { [T in TabloAdi]: Tablolar[T][] }
 export type Degisiklik = { [T in TabloAdi]: { tablo: T; koy: Tablolar[T] } | { tablo: T; sil: string } }[TabloAdi]
@@ -212,7 +215,7 @@ export function yeniId() {
 }
 
 export function yeniKayit(): Kayit {
-  const simdi = new Date().toISOString()
+  const simdi = simdiIso()
   return { id: yeniId(), olusturma: simdi, guncelleme: simdi }
 }
 
@@ -221,7 +224,7 @@ export const bosVeri = (): Veri =>
 
 /** Site boş açılır; hazır gelen tek şey bu listedir. */
 export function baslangicTurleri(): Tur[] {
-  const simdi = new Date().toISOString()
+  const simdi = simdiIso()
   return [
     ['lepistes', 'Lepistes', 'Lepistesler'],
     ['karides', 'Karides', 'Karidesler'],

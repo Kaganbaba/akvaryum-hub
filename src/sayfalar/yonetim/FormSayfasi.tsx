@@ -1,17 +1,17 @@
 import { ArrowLeft, CircleCheck, PencilLine } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
-import { grupMetni, kartAdi, kartHatalari, katilimMetni, kayittakiFotolar, kucuk, saglikKayitlari, turkceSirala, yasBilgisi, yavrulari } from '../../alan/kurallar'
+import { esAdListesi, esIdleri, esTekrari, grupMetni, kartAdi, kartHatalari, katilimMetni, kayittakiFotolar, kucuk, saglikKayitlari, turkceSirala, yasBilgisi, yavrulari } from '../../alan/kurallar'
 import { FORM_ADI, type FormluTablo } from '../../alan/ogeler'
 import { bugun, tarihYaz } from '../../alan/tarih'
 import {
   BITKI_DURUM, CINSIYET, EVRE, GELIS, GUNLUK_TURU, HAT, HIZ, ISIK, KONUM, yeniKayit,
   type Bitki, type DisBalik, type Duyuru, type FotoRef, type Grup, type GunlukKaydi, type Kart, type Kayit, type SaglikKaydi, type Tablolar,
 } from '../../alan/tipler'
-import { AkrabaGir, YavruGir } from '../../bilesenler/Aile'
+import { AkrabaGir, EsGir, YavruGir } from '../../bilesenler/Aile'
 import { useCalistir } from '../../bilesenler/Bildirim'
 import { BosDurum } from '../../bilesenler/Durumlar'
-import { DuyuruAlanlari, type DuyuruMetni } from '../../bilesenler/Eylemler'
+import { DuyuruAlanlari, GiristeGoster, type DuyuruMetni } from '../../bilesenler/Eylemler'
 import { Alan, bosalt, FormBolumu, FotoGir, GaleriGir, KartSec, Kutucuk, MetinGir, SayiGir, Secenekler, TarihGir } from '../../bilesenler/form'
 import { SaglikAlanlari, SebepGir, yeniSaglik } from '../../bilesenler/Saglik'
 import { useVeri } from '../../veri/Baglam'
@@ -25,7 +25,7 @@ interface FormProps<K extends Kayit> {
 
 /** Bütün formların ortak davranışı: taslak, kaydetme, artık kullanılmayan fotoğrafların temizlenmesi. */
 function useForm<K extends Kayit>(tablo: FormluTablo, { ilk, yeni }: FormProps<K>, donus: (k: K) => string) {
-  type Durum = { kayit: K; yavruIds?: string[]; duyuruAcik?: boolean; duyuru?: DuyuruMetni; gunlukAcik?: boolean }
+  type Durum = { kayit: K; yavruIds?: string[]; duyuruAcik?: boolean; duyuru?: DuyuruMetni; giristeGoster?: boolean; gunlukAcik?: boolean; esDegisim?: { ekle: string[]; cikar: string[] } }
   const { i } = useVeri()
   const git = useNavigate()
   const calistir = useCalistir()
@@ -112,13 +112,19 @@ function TurSec({ deger, degis }: { deger: string; degis: (id: string) => void }
   )
 }
 
-function YayinBolumu({ form, otomatik }: { form: { deger: { duyuruAcik?: boolean; duyuru?: DuyuruMetni; gunlukAcik?: boolean }; durum: (p: { duyuruAcik?: boolean; duyuru?: DuyuruMetni; gunlukAcik?: boolean }) => void }; otomatik: DuyuruMetni }) {
+interface YayinDurumu {
+  duyuruAcik?: boolean
+  duyuru?: DuyuruMetni
+  giristeGoster?: boolean
+  gunlukAcik?: boolean
+}
+function YayinBolumu({ form, otomatik, kapak, kartId }: { form: { deger: YayinDurumu; durum: (p: YayinDurumu) => void }; otomatik: DuyuruMetni; kapak?: FotoRef; kartId?: string }) {
   const d = form.deger
   return (
     <FormBolumu baslik="Paylaş" aciklama="İşaretlemezsen hiçbir şey yayınlanmaz.">
       <div className="grid gap-2">
         <Kutucuk etiket="Duyuru yayınla" deger={d.duyuruAcik} degis={(duyuruAcik) => form.durum({ duyuruAcik })} />
-        {d.duyuruAcik && <DuyuruAlanlari deger={d.duyuru} otomatik={otomatik} degis={(duyuru) => form.durum({ duyuru })} />}
+        {d.duyuruAcik && <DuyuruAlanlari deger={d.duyuru} otomatik={otomatik} degis={(duyuru) => form.durum({ duyuru })} giriste={d.giristeGoster} giristeDegis={(giristeGoster) => form.durum({ giristeGoster })} kapak={kapak} kartId={kartId} />}
         <Kutucuk etiket="Günlüğe ekle" deger={d.gunlukAcik} degis={(gunlukAcik) => form.durum({ gunlukAcik })} />
       </div>
     </FormBolumu>
@@ -140,16 +146,21 @@ function KartFormu(p: FormProps<Kart>) {
   const kayitKoy = (id: string, s?: SaglikKaydi) => hastalikDegis((l) => (!s ? l.filter((x) => x.id !== id) : l.some((x) => x.id === id) ? l.map((x) => (x.id === id ? s : x)) : [...l, s]))
   const hasta = hastaliklar.some((s) => s.suruyor)
 
+  // Form açıkken eş başka karttan eklenmiş olabilir: yalnızca burada eklenen ve çıkarılan değişir.
+  const kayitliEsler = esIdleri(v.kartlar.find((x) => x.id === k.id) ?? k)
+  const esler = [...new Set([...kayitliEsler, ...(d.esDegisim?.ekle ?? [])])].filter((x) => !d.esDegisim?.cikar.includes(x))
+
   const kaydet = () => {
     const yayin: Yayin = p.yeni ? {
-      duyuru: d.duyuruAcik ? { ...(d.duyuru ?? otomatik), kapak: k.gorsel ?? k.orijinal, kartId: k.id } : undefined,
+      duyuru: d.duyuruAcik ? { ...(d.duyuru ?? otomatik), giristeGoster: d.giristeGoster, kapak: k.gorsel ?? k.orijinal, kartId: k.id } : undefined,
       gunluk: d.gunlukAcik ? { tur: dogum ? 'yavru' : 'yeni', tarih: k.gelisTarihi ?? bugun(), metin: dogum ? `${ad} dünyaya geldi.` : `${ad} akvaryuma katıldı.`, kartIds: [k.id] } : undefined,
     } : {}
     const kart: Kart = {
       ...k, hastaliklar: bosalt(hastaliklar.filter((s) => s.suruyor || !saglikBos(s))), saglik: undefined,
-      esAd: adliysa(k.esAd), anneAd: adliysa(k.anneAd), babaAd: adliysa(k.babaAd), yavruAdlari: bosalt((k.yavruAdlari ?? []).flatMap((y) => adliysa(y) ?? [])),
+      esIds: bosalt(esler), esId: undefined, esAdlari: bosalt(esAdListesi(k).flatMap((y) => adliysa(y) ?? [])), esAd: undefined,
+      anneAd: adliysa(k.anneAd), babaAd: adliysa(k.babaAd), yavruAdlari: bosalt((k.yavruAdlari ?? []).flatMap((y) => adliysa(y) ?? [])),
     }
-    void form.kaydet(() => i.kartKaydet(kart, yayin, d.yavruIds), kartHatalari(v.kartlar, kart).join(' '))
+    void form.kaydet(() => i.kartKaydet(kart, yayin, d.yavruIds), [...kartHatalari(v.kartlar, kart), esTekrari(v.kartlar, kart)].join(' ').trim())
   }
 
   return (
@@ -168,7 +179,6 @@ function KartFormu(p: FormProps<Kart>) {
 
       <FormBolumu baslik="Fotoğraflar" aciklama="Konum dahil gizli bilgiler yüklerken silinir.">
         <Alan etiket="Kart görseli" ipucu="Kapakta görünen düzenlenmiş görsel, 4:3." grup><FotoGir deger={k.gorsel} degis={(gorsel) => degis({ gorsel })} oran43 yapayZeka /></Alan>
-        <Alan etiket="Açık tema görseli (isteğe bağlı)" ipucu="Saydam ya da açık zeminli görsel, 4:3. Açık temada kart görselinin yerine geçer. Boşsa kart koyu görünür." grup><FotoGir deger={k.gorselAcik} degis={(gorselAcik) => degis({ gorselAcik })} oran43 yapayZeka acikZemin /></Alan>
         <Alan etiket="Orijinal fotoğraf" ipucu="Gerçek çekim. Kartta “Orijinal fotoğraf” düğmesiyle açılır." grup><FotoGir deger={k.orijinal} degis={(orijinal) => degis({ orijinal })} tarihli /></Alan>
         <Alan etiket="Diğer fotoğraflar" grup>
           <GaleriGir deger={k.galeri} tarihli yapayZeka degis={(f) => degis((x) => ({ galeri: bosalt(f(x.galeri ?? [])) }))} />
@@ -199,9 +209,16 @@ function KartFormu(p: FormProps<Kart>) {
             tahminiGelir={dogum}
           />
         ))}
-        <AkrabaGir etiket="Eşi" id={k.esId ? { deger: k.esId } : undefined} balik={k.esAd} degis={(id, esAd) => degis({ esId: id?.deger, esAd })} uygun={ayniTur} />
+        <EsGir
+          idler={esler}
+          idlerDegis={(l) => form.durum({ esDegisim: { ekle: l.filter((x) => !kayitliEsler.includes(x)), cikar: kayitliEsler.filter((x) => !l.includes(x)) } })}
+          adlar={esAdListesi(k)}
+          adlarDegis={(l) => degis({ esAdlari: bosalt(l), esAd: undefined })}
+          uygun={ayniTur}
+        />
         <YavruGir
           kart={k}
+          esler={esler}
           idler={d.yavruIds ?? yavrulari(v.kartlar, k.id).map((x) => x.id)}
           idlerDegis={(yavruIds) => form.durum({ yavruIds })}
           adlar={k.yavruAdlari}
@@ -245,7 +262,7 @@ function KartFormu(p: FormProps<Kart>) {
           <SebepGir vefat={k.vefat} degis={(s) => degis((x) => ({ vefat: { ...x.vefat, ...s } }))} kayitlar={hastaliklar} kayitKoy={kayitKoy} />
         </FormBolumu>
       )}
-      {p.yeni && <YayinBolumu form={form} otomatik={otomatik} />}
+      {p.yeni && <YayinBolumu form={form} otomatik={otomatik} kapak={k.gorsel ?? k.orijinal} kartId={k.id} />}
     </Kabuk>
   )
 }
@@ -262,7 +279,7 @@ function GrupFormu(p: FormProps<Grup>) {
   const kaydet = () =>
     form.kaydet(
       () => i.kaydet('gruplar', g, p.yeni ? {
-        duyuru: d.duyuruAcik ? { ...(d.duyuru ?? otomatik), kapak: g.gorsel, kartId: g.id } : undefined,
+        duyuru: d.duyuruAcik ? { ...(d.duyuru ?? otomatik), giristeGoster: d.giristeGoster, kapak: g.gorsel, kartId: g.id } : undefined,
         gunluk: d.gunlukAcik ? { tur: g.evre === 'yavru' ? 'yavru' : 'yeni', tarih: g.gelisTarihi ?? bugun(), metin: `${otomatik.baslik}.` } : undefined,
       } : {}),
       !g.turId && 'Tür seçmelisin.',
@@ -283,7 +300,7 @@ function GrupFormu(p: FormProps<Grup>) {
         <Alan etiket="Geliş tarihi" grup><TarihGir deger={g.gelisTarihi} degis={(gelisTarihi) => degis({ gelisTarihi })} tahminli /></Alan>
         <Alan etiket="Not"><MetinGir uzun deger={g.not} degis={(not) => degis({ not })} /></Alan>
       </FormBolumu>
-      {p.yeni && <YayinBolumu form={form} otomatik={otomatik} />}
+      {p.yeni && <YayinBolumu form={form} otomatik={otomatik} kapak={g.gorsel} kartId={g.id} />}
     </Kabuk>
   )
 }
@@ -296,7 +313,7 @@ function BitkiFormu(p: FormProps<Bitki>) {
   const kaydet = () =>
     form.kaydet(
       () => i.kaydet('bitkiler', { ...b, ad: b.ad.trim() }, p.yeni ? {
-        duyuru: d.duyuruAcik ? { ...(d.duyuru ?? otomatik), kapak: b.gorsel } : undefined,
+        duyuru: d.duyuruAcik ? { ...(d.duyuru ?? otomatik), giristeGoster: d.giristeGoster, kapak: b.gorsel } : undefined,
         gunluk: d.gunlukAcik ? { tur: 'bitki', tarih: b.eklenme ?? bugun(), metin: `${b.ad} eklendi.` } : undefined,
       } : {}),
       !b.ad.trim() && 'Bitkinin adını yazmalısın.',
@@ -316,7 +333,7 @@ function BitkiFormu(p: FormProps<Bitki>) {
         <Alan etiket="Durumu" grup><Secenekler secenekler={BITKI_DURUM} deger={b.durum} degis={(durum) => degis({ durum })} /></Alan>
         <Alan etiket="Bakım notu"><MetinGir uzun deger={b.bakim} degis={(bakim) => degis({ bakim })} /></Alan>
       </FormBolumu>
-      {p.yeni && <YayinBolumu form={form} otomatik={otomatik} />}
+      {p.yeni && <YayinBolumu form={form} otomatik={otomatik} kapak={b.gorsel} />}
     </Kabuk>
   )
 }
@@ -368,7 +385,10 @@ function DuyuruFormu(p: FormProps<Duyuru>) {
         <Alan etiket="Metin"><MetinGir uzun deger={d.metin} degis={(metin) => degis({ metin })} /></Alan>
         <Alan etiket="Kapak görseli" grup><FotoGir deger={d.kapak} degis={(kapak?: FotoRef) => degis({ kapak })} oran43 /></Alan>
         <Alan etiket="İlgili kart"><KartSec deger={d.kartId} degis={(kartId) => degis({ kartId })} uygun={() => true} /></Alan>
-        <Kutucuk etiket="En üste sabitle" deger={d.sabit} degis={(s) => degis({ sabit: s || undefined })} />
+        <div>
+          <Kutucuk etiket="En üste sabitle" deger={d.sabit} degis={(s) => degis({ sabit: s || undefined })} />
+          <GiristeGoster deger={d.giristeGoster} degis={(g) => degis({ giristeGoster: g || undefined })} duyuru={d} />
+        </div>
       </FormBolumu>
     </Kabuk>
   )

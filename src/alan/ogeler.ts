@@ -21,8 +21,6 @@ export const ogeAdi = (o: Oge, v: Veri) => (o.tablo === 'bitkiler' ? o.kayit.ad 
 /** Kapakta görünen görsel; kart görseli yoksa orijinal fotoğraf kullanılır. */
 export const ogeGorseli = (o: Oge): FotoRef | undefined =>
   o.kayit.gorsel ?? (o.tablo === 'kartlar' ? (o.kayit.orijinal ?? o.kayit.galeri?.[0]) : undefined)
-/** Açık tema için ayrıca yüklenen görsel. */
-export const ogeAcikGorseli = (o: Oge) => (o.tablo === 'kartlar' ? o.kayit.gorselAcik : undefined)
 
 export const FORM_ADI = { kartlar: 'kart', gruplar: 'grup', bitkiler: 'bitki', gunluk: 'gunluk', duyurular: 'duyuru' } as const
 export type FormluTablo = keyof typeof FORM_ADI

@@ -3,14 +3,12 @@ import {
   type DocumentData, type Transaction,
 } from 'firebase/firestore'
 import { degisiklikleriUygula } from '../../alan/kurallar'
-import { TABLOLAR, baslangicTurleri, bosVeri, type Degisiklik, type FotoBilgisi, type Gorulen, type Kayit, type TabloAdi, type Veri } from '../../alan/tipler'
+import { TABLOLAR, baslangicTurleri, bosVeri, type Degisiklik, type FotoBilgisi, type Kayit, type TabloAdi, type Veri } from '../../alan/tipler'
 import { cevir, vt } from '../../firebase'
 import type { Depo, FotoBoyu } from '../depo'
 import { Onbellek, type TabloKopyasi } from '../onbellek'
 
 const KOLEKSIYON: Record<FotoBoyu, string> = { buyuk: 'buyukler', kucuk: 'onizlemeler' }
-const SUNUCUDA = TABLOLAR.filter((t) => t !== 'gorulenler')
-const GORULENLER = 'akvaryum.gorulenler'
 const TOPLU = 10
 
 type Surumler = Partial<Record<TabloAdi, number>>
@@ -62,7 +60,7 @@ export class FirebaseDepo implements Depo {
 
   private karsilastir() {
     if (this.yazan || !this.sunucu || !this.tablolar.size) return
-    if (SUNUCUDA.some((t) => (this.sunucu![t] ?? 0) !== this.tablolar.get(t)?.surum)) this.haberciler.forEach((h) => h())
+    if (TABLOLAR.some((t) => (this.sunucu![t] ?? 0) !== this.tablolar.get(t)?.surum)) this.haberciler.forEach((h) => h())
   }
 
   oku(): Promise<Veri> {
@@ -77,7 +75,7 @@ export class FirebaseDepo implements Depo {
     const surumler = { ...this.sunucu! }
     const nesil = this.onbellek.nesil
     await Promise.all(
-      SUNUCUDA.map(async (t) => {
+      TABLOLAR.map(async (t) => {
         const surum = surumler[t] ?? 0
         if (this.tablolar.get(t)?.surum === surum) return
         let kopya: TabloKopyasi | undefined = surum ? await this.onbellek.tabloOku(t) : { surum: 0, liste: [] }
@@ -90,7 +88,7 @@ export class FirebaseDepo implements Depo {
         if (nesil === this.onbellek.nesil) this.tablolar.set(t, kopya)
       }),
     )
-    return { ...bosVeri(), ...Object.fromEntries(SUNUCUDA.map((t) => [t, this.tablolar.get(t)?.liste ?? []])), gorulenler: gorulenOku() }
+    return { ...bosVeri(), ...Object.fromEntries(TABLOLAR.map((t) => [t, this.tablolar.get(t)?.liste ?? []])) }
   }
 
   /** İlk açılış: hazır tür listesini admin yazar. Üye için site boş görünür. */
@@ -141,16 +139,13 @@ export class FirebaseDepo implements Depo {
   }
 
   async uygula(degisiklikler: Degisiklik[]) {
-    const gorulen = degisiklikler.filter((d) => d.tablo === 'gorulenler')
-    if (gorulen.length) gorulenYaz(degisiklikleriUygula({ ...bosVeri(), gorulenler: gorulenOku() }, gorulen).gorulenler)
-    const kalan = degisiklikler.filter((d) => d.tablo !== 'gorulenler')
-    if (kalan.length) await this.yaz(kalan)
+    if (degisiklikler.length) await this.yaz(degisiklikler)
   }
 
   async hepsiniDegistir(veri: Veri) {
     const simdi = await this.oku()
     const d: Degisiklik[] = []
-    for (const tablo of SUNUCUDA) {
+    for (const tablo of TABLOLAR) {
       if (tablo === 'fotolar') continue
       const yeni = new Set(veri[tablo].map((k) => k.id))
       for (const k of simdi[tablo]) if (!yeni.has(k.id)) d.push({ tablo, sil: k.id } as Degisiklik)
@@ -234,20 +229,5 @@ export class FirebaseDepo implements Depo {
     this.ilk = this.sunucu = undefined
     this.tablolar.clear()
     await this.onbellek.temizle()
-  }
-}
-
-function gorulenOku(): Gorulen[] {
-  try {
-    return JSON.parse(localStorage.getItem(GORULENLER) ?? '[]')
-  } catch {
-    return []
-  }
-}
-function gorulenYaz(l: Gorulen[]) {
-  try {
-    localStorage.setItem(GORULENLER, JSON.stringify(l))
-  } catch {
-    // Saklanamazsa duyurular "Yeni" görünmeye devam eder.
   }
 }

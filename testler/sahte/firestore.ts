@@ -39,8 +39,9 @@ export class Bytes {
   static fromUint8Array = (b: Uint8Array) => new Bytes(b)
   toUint8Array = () => this.b
 }
-const ARTIR = Symbol(), ZAMAN = Symbol(), SIL = Symbol()
+const BIRLES = Symbol(), ARTIR = Symbol(), ZAMAN = Symbol(), SIL = Symbol()
 export const deleteField = () => ({ [SIL]: true })
+export const arrayUnion = (...l: unknown[]) => ({ [BIRLES]: l })
 export const increment = (n: number) => ({ [ARTIR]: n })
 export const serverTimestamp = () => ({ [ZAMAN]: true })
 export const getFirestore = () => ({})
@@ -100,6 +101,7 @@ function isle(yol: string, yeni: Veri | null, birlestir: boolean) {
     const x = d as Record<symbol, unknown> | null
     if (d === undefined) throw hata('invalid-argument')
     if (x && typeof x === 'object' && ARTIR in x) return ((eski[a] as number) ?? 0) + (x[ARTIR] as number)
+    if (x && typeof x === 'object' && BIRLES in x) return [...new Set([...((eski[a] as unknown[]) ?? []), ...(x[BIRLES] as unknown[])])]
     if (x && typeof x === 'object' && ZAMAN in x) return new Timestamp(Date.now())
     return d
   }

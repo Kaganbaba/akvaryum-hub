@@ -1,20 +1,21 @@
+import { ArrowRight } from 'lucide-react'
 import { Link } from 'react-router'
 import { goster, toplamCanli, turSayisi, yetiskinOzeti } from '../alan/kurallar'
 import { ekleYolu, type Oge } from '../alan/ogeler'
-import { tarihAnahtari, tarihYaz } from '../alan/tarih'
+import { isodan, tarihAnahtari, tarihYaz } from '../alan/tarih'
 import type { GunlukTuru } from '../alan/tipler'
+import { GUNCELLEMELER } from '../ayarlar/guncellemeler'
 import { SITE } from '../ayarlar/site'
 import { Belir } from '../bilesenler/Belir'
 import { KartIzgarasi } from '../bilesenler/CanliKarti'
 import { BosDurum } from '../bilesenler/Durumlar'
 import { ElYazisi } from '../bilesenler/ElYazisi'
 import { Foto } from '../bilesenler/Foto'
+import { SurumEtiketi } from '../bilesenler/Guncelleme'
 import { GunlukSatiri, sonGunluk } from '../bilesenler/GunlukSatiri'
 import { Sure } from '../bilesenler/Sure'
 import { useOturum } from '../giris/Oturum'
-import { useAcikTema } from '../tasarim/tema'
 import cizim from '../varlik/lepistes-erkek.webp'
-import acikCizim from '../varlik/lepistes-erkek-acik.webp'
 import { useVeri } from '../veri/Baglam'
 import { duyuruSirasi } from './Duyurular'
 
@@ -22,16 +23,13 @@ const ANA_TUR = 'lepistes'
 
 function Kapak() {
   const ayar = useVeri().v.ayarlar[0]
-  const acik = useAcikTema()
-  const fotolu = ayar?.kapakTuru === 'foto'
-  const acikFoto = fotolu && acik ? ayar.kapakFotoAcik : undefined
-  const foto = acikFoto ?? (fotolu ? ayar.kapakFoto : undefined)
+  const foto = ayar?.kapakTuru === 'foto' ? ayar.kapakFoto : undefined
   return (
     <section className={`kapak ${foto ? 'fotolu' : ''}`}>
       {foto ? (
-        <div className={`kapak-foto aspect-[4/3] ${acikFoto ? 'acik-zemin' : ''}`}><Foto id={foto.fotoId} boy="buyuk" alt="Akvaryumdan bir fotoğraf" /></div>
+        <div className="kapak-foto aspect-[4/3]"><Foto id={foto.fotoId} boy="buyuk" alt="Akvaryumdan bir fotoğraf" /></div>
       ) : (
-        <img src={acik ? acikCizim : cizim} alt="Mavi kuyruklu bir lepistes çizimi" width="1200" height="900" fetchPriority="high" />
+        <img src={cizim} alt="Mavi kuyruklu bir lepistes çizimi" width="1200" height="900" fetchPriority="high" />
       )}
       <div className="kapak-yazi">
         <h1><ElYazisi yazilsin /></h1>
@@ -49,6 +47,20 @@ function Bakim({ tur, ad }: { tur: GunlukTuru; ad: string }) {
       <span className="block font-baslik text-3xl font-medium"><Sure tarih={son?.tarih} /></span>
       {son?.litre !== undefined && <span className="block text-yazi2">{son.litre} litre</span>}
     </p>
+  )
+}
+
+function SonGuncelleme() {
+  const g = GUNCELLEMELER[0]
+  return (
+    <Link to={`/guncellemeler/${g.surum}`} className="group flex items-center gap-4 rounded-2xl border border-cizgi bg-yuzey/60 px-5 py-4 hover:border-vurgu sm:gap-5 sm:px-6">
+      <SurumEtiketi surum={g.surum} />
+      <span className="min-w-0 flex-1 sm:flex sm:items-baseline sm:gap-4">
+        <span className="block text-lg leading-snug font-semibold transition-colors group-hover:text-vurgu">{g.baslik}</span>
+        <span className="block text-[0.95rem] text-yazi2">{tarihYaz(isodan(g.an))}</span>
+      </span>
+      <ArrowRight size={19} className="shrink-0 text-yazi2 transition-colors group-hover:text-vurgu" />
+    </Link>
   )
 }
 
@@ -114,6 +126,7 @@ export function AnaSayfa() {
                     {d.kapak && <span className="kucuk-foto w-24 shrink-0 self-start"><Foto id={d.kapak.fotoId} alt="" /></span>}
                     <span className="min-w-0">
                       <span className="block text-lg leading-snug font-semibold transition-colors duration-250 group-hover:text-vurgu">{d.baslik}</span>
+                      <span className="mt-0.5 block text-[0.95rem] text-yazi2"><Sure an={d.olusturma} sabit /></span>
                       {d.metin && <span className="mt-1 line-clamp-2 text-yazi2">{d.metin}</span>}
                     </span>
                   </Link>
@@ -134,6 +147,11 @@ export function AnaSayfa() {
           <Bakim tur="su" ad="Son su değişimi" />
           <Bakim tur="temizlik" ad="Son temizlik" />
         </div>
+      </Belir>
+
+      <Belir className="kap">
+        <h2 className="baslik-2 mb-6">Son güncelleme</h2>
+        <SonGuncelleme />
       </Belir>
 
       <Belir className="kap">

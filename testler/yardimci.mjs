@@ -2,7 +2,7 @@ import { chromium } from 'playwright'
 import { fileURLToPath } from 'node:url'
 import { createServer } from 'vite'
 
-const SAHTE = fileURLToPath(new URL('./sahte/baglanti.ts', import.meta.url)).replaceAll('\\', '/')
+const sahte = (ad) => fileURLToPath(new URL(`./sahte/${ad}.ts`, import.meta.url)).replaceAll('\\', '/')
 
 /** Konumu ve çekim tarihi olan gerçek bir EXIF bölümü ekler. */
 export function exifEkle(jpeg, tarih = '2026:05:12 10:30:00') {
@@ -22,7 +22,10 @@ export function exifEkle(jpeg, tarih = '2026:05:12 10:30:00') {
 const sahteBaglanti = {
   name: 'sahte-baglanti',
   enforce: 'pre',
-  resolveId: (ad) => (/(^|\/)baglanti$/.test(ad) ? SAHTE : undefined),
+  resolveId(ad, soran) {
+    const m = /(^|\/)(baglanti|guncellemeler)$/.exec(ad)
+    return m && !soran?.includes('/sahte/') ? sahte(m[2]) : undefined
+  },
 }
 
 export async function ortamKur(port = 5199) {
@@ -45,7 +48,7 @@ export async function ortamKur(port = 5199) {
       c.fillStyle = '#fff'; c.fillRect(g * 0.14, y * 0.46, g * 0.02, y * 0.08); c.fillRect(g * 0.84, y * 0.46, g * 0.02, y * 0.08)
       return t.toDataURL('image/jpeg', 0.9).split(',')[1]
     }, [g, y, renk]), 'base64')
-  // Açık tema görseli gibi: saydam zeminli PNG
+  // Saydam zeminli PNG
   const saydam = Buffer.from(await isit.evaluate(() => {
     const t = Object.assign(document.createElement('canvas'), { width: 1600, height: 1200 })
     const c = t.getContext('2d')
@@ -61,14 +64,13 @@ export async function ortamKur(port = 5199) {
   }
   await isit.close()
 
-  async function ac({ en = 1280, boy = 850, tema = 'koyu', rol = 'admin', ...ek } = {}) {
+  async function ac({ en = 1280, boy = 850, rol = 'admin', ...ek } = {}) {
     const b = await tarayici.newContext({ viewport: { width: en, height: boy }, ...ek })
     b.setDefaultTimeout(8000)
     b.setDefaultNavigationTimeout(30000) // Birçok sayfa aynı anda açılırken ilk yükleme yavaş olabilir.
-    await b.addInitScript(([t, r]) => {
-      if (!localStorage.getItem('akvaryum.tema')) localStorage.setItem('akvaryum.tema', t)
+    await b.addInitScript((r) => {
       if (r && !sessionStorage.getItem('girildi')) { sessionStorage.setItem('sahte.oturum', r === 'admin' ? 'ana@ornek.test' : 'uye@ornek.test'); sessionStorage.setItem('girildi', '1') }
-    }, [tema, rol])
+    }, rol)
     const s = await b.newPage()
     s.on('console', (m) => m.type() === 'error' && hatalar.push(`konsol: ${m.text().slice(0, 300)}`))
     // Kaspersky açılan her sayfaya kendi kodunu ekler; siteyle ilgisi yoktur.
@@ -87,7 +89,7 @@ export const doldur = (s, veri) =>
     const d = new YerelDepo()
     const an = (n) => new Date(Date.now() - n * 6e4).toISOString()
     for (const [id, b64] of Object.entries(veri.fotolar ?? {})) {
-      const f = await fotoIsle(await (await fetch(`data:image/jpeg;base64,${b64}`)).blob(), undefined, id === 'acik' ? '#fff' : undefined)
+      const f = await fotoIsle(await (await fetch(`data:image/jpeg;base64,${b64}`)).blob())
       await d.fotoKoy({ id, olusturma: an(0), guncelleme: an(0), genislik: f.genislik, yukseklik: f.yukseklik }, f.buyuk, f.kucuk)
     }
     let n = 1

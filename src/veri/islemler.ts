@@ -1,6 +1,7 @@
 import {
-  copKalanGun, ebeveynAlani, esleriDuzenle, kaliciSilme, kartAdi, kartHatalari, kartHazirla, kayittakiFotolar, kullanilanFotolar, olumMetni, saglikKayitlari, yavrulariDuzenle,
+  copKalanGun, ebeveynAlani, esAdListesi, esIdleri, esleriDuzenle, kaliciSilme, kartAdi, kartHatalari, kartHazirla, kayittakiFotolar, kullanilanFotolar, olumMetni, saglikKayitlari, yavrulariDuzenle,
 } from '../alan/kurallar'
+import { simdiIso as simdi } from '../alan/saat'
 import { bugun } from '../alan/tarih'
 import {
   yeniKayit, type Degisiklik, type Duyuru, type GunlukKaydi, type Kart, type Kayit, type SaglikKaydi, type TabloAdi, type Tablolar, type Vefat, type Veri,
@@ -8,7 +9,7 @@ import {
 import type { Depo } from './depo'
 
 export interface Yayin {
-  duyuru?: Pick<Duyuru, 'baslik' | 'metin' | 'kapak' | 'kartId'>
+  duyuru?: Pick<Duyuru, 'baslik' | 'metin' | 'kapak' | 'kartId' | 'giristeGoster'>
   gunluk?: Pick<GunlukKaydi, 'tur' | 'tarih' | 'metin' | 'kartIds'>
 }
 
@@ -19,15 +20,17 @@ interface Ortam {
   yazildi(d: Degisiklik[]): void
   /** Yarım kalan formların kullandığı fotoğraflar silinmez. */
   taslakFotolari?(): Set<string>
+  /** Kişinin kendi yayınladığı duyuru ona okunmamış görünmez. */
+  duyuruldu?(id: string): void
 }
 
 /** Sitenin yaptığı bütün işler. Sayfalar veriyi yalnızca bunlarla değiştirir. */
-export function islemlerOlustur({ depo, oku, yazildi, taslakFotolari }: Ortam) {
-  const simdi = () => new Date().toISOString()
-
+export function islemlerOlustur({ depo, oku, yazildi, taslakFotolari, duyuruldu }: Ortam) {
   async function yaz(d: Degisiklik[]) {
     await depo.uygula(d)
+    const eski = new Set(oku().duyurular.map((x) => x.id))
     yazildi(d)
+    for (const x of d) if (x.tablo === 'duyurular' && 'koy' in x && !eski.has(x.koy.id)) duyuruldu?.(x.koy.id)
   }
 
   function yayinlar({ duyuru, gunluk }: Yayin): Degisiklik[] {
@@ -48,7 +51,9 @@ export function islemlerOlustur({ depo, oku, yazildi, taslakFotolari }: Ortam) {
 
   async function kaydet<T extends TabloAdi>(tablo: T, kayit: Tablolar[T], yayin: Yayin = {}) {
     const eski = (oku()[tablo] as Kayit[]).find((k) => k.id === kayit.id)
-    await yaz([{ tablo, koy: { ...kayit, guncelleme: simdi() } } as Degisiklik, ...yayinlar(yayin)])
+    // Form bir süre açık kalmış olabilir: kaydın zamanı yazıldığı andır. Düzenlemede ilk zamanı değişmez.
+    const an = simdi()
+    await yaz([{ tablo, koy: { ...kayit, olusturma: eski?.olusturma ?? an, guncelleme: an } } as Degisiklik, ...yayinlar(yayin)])
     if (eski) await fotolariTemizle(kayittakiFotolar(eski))
   }
 
@@ -60,8 +65,9 @@ export function islemlerOlustur({ depo, oku, yazildi, taslakFotolari }: Ortam) {
   /** `yavrular` verilirse kartı olan yavruların bağlantıları da ona göre düzenlenir. */
   async function kartKaydet(kart: Kart, yayin: Yayin = {}, yavrular?: string[]) {
     const v = oku()
-    const yeni = { ...kartHazirla(kart), guncelleme: simdi() }
     const eski = v.kartlar.find((k) => k.id === kart.id)
+    const an = simdi()
+    const yeni = { ...kartHazirla(kart), olusturma: eski?.olusturma ?? an, guncelleme: an }
     const digerleri = new Map(esleriDuzenle(v.kartlar, yeni).map((k) => [k.id, k]))
     if (yavrular) {
       const guncel = v.kartlar.map((k) => (k.id === yeni.id ? yeni : (digerleri.get(k.id) ?? k)))
@@ -124,10 +130,10 @@ export function islemlerOlustur({ depo, oku, yazildi, taslakFotolari }: Ortam) {
     },
 
     /** Yalnızca adı yazılı akrabaya görselsiz kart açar ve bağlantıyı o karta çevirir. */
-    async akrabayaKartAc(kartId: string, alan: 'esAd' | 'anneAd' | 'babaAd' | 'yavruAdlari', disId: string) {
+    async akrabayaKartAc(kartId: string, alan: 'esAdlari' | 'anneAd' | 'babaAd' | 'yavruAdlari', disId: string) {
       const v = oku()
       const kart = v.kartlar.find((k) => k.id === kartId)
-      const dis = kart && (alan === 'yavruAdlari' ? kart.yavruAdlari?.find((y) => y.id === disId) : kart[alan])
+      const dis = kart && (alan === 'esAdlari' ? esAdListesi(kart) : [kart[alan] ?? []].flat()).find((y) => y.id === disId)
       if (!kart || !dis) return
       const yeni: Kart = { ...yeniKayit(), turId: kart.turId, ad: dis.ad, not: dis.not, vefat: dis.vefat ? {} : undefined }
       const k: Kart = { ...kart, guncelleme: simdi() }
@@ -137,15 +143,14 @@ export function islemlerOlustur({ depo, oku, yazildi, taslakFotolari }: Ortam) {
         yeni[ebeveyn] = { deger: kart.id, tahmini: dis.tahmini }
         const kalan = kart.yavruAdlari!.filter((y) => y.id !== disId)
         k.yavruAdlari = kalan.length ? kalan : undefined
+      } else if (alan === 'esAdlari') {
+        const kalan = esAdListesi(kart).filter((y) => y.id !== disId)
+        Object.assign(k, { esIds: [...esIdleri(kart), yeni.id], esAdlari: kalan.length ? kalan : undefined, esId: undefined, esAd: undefined })
+        yeni.esIds = [k.id]
       } else {
         k[alan] = undefined
-        if (alan === 'esAd') {
-          k.esId = yeni.id
-          yeni.esId = k.id
-        } else {
-          k[alan === 'anneAd' ? 'anneId' : 'babaId'] = { deger: yeni.id, tahmini: dis.tahmini }
-          yeni.cinsiyet = { deger: alan === 'anneAd' ? 'disi' : 'erkek' }
-        }
+        k[alan === 'anneAd' ? 'anneId' : 'babaId'] = { deger: yeni.id, tahmini: dis.tahmini }
+        yeni.cinsiyet = { deger: alan === 'anneAd' ? 'disi' : 'erkek' }
       }
       await yaz([{ tablo: 'kartlar', koy: yeni }, { tablo: 'kartlar', koy: k }])
     },
@@ -172,13 +177,6 @@ export function islemlerOlustur({ depo, oku, yazildi, taslakFotolari }: Ortam) {
     async copuBosalt() {
       for (const [tablo, liste] of Object.entries(oku()) as [TabloAdi, Kayit[]][])
         for (const k of liste) if (k.silindi && copKalanGun(k.silindi) <= 0) await this.kaliciSil(tablo, k.id)
-    },
-
-    async duyurulariGor(kullaniciId: string, ids: string[]) {
-      const eski = oku().gorulenler.find((g) => g.id === kullaniciId)
-      const hepsi = new Set([...(eski?.duyuruIds ?? []), ...ids])
-      if (hepsi.size === (eski?.duyuruIds.length ?? 0)) return
-      await yaz([{ tablo: 'gorulenler', koy: { ...(eski ?? yeniKayit()), id: kullaniciId, duyuruIds: [...hepsi] } }])
     },
   }
 }

@@ -54,6 +54,15 @@ function denemeler(eposta) {
     }
   for (const alan of ['uyelik', 'sonGiris'])
     ekle(`izinliler: kendi ${alan} tarihini yazma`, ':commit', { govde: { writes: [{ update: { name: `${KOK}/izinliler/${eposta}`, fields: { ad: s('x') } }, updateMask: { fieldPaths: ['ad'] }, updateTransforms: [{ fieldPath: alan, setToServerValue: 'REQUEST_TIME' }] }] } })
+  const liste = (...l) => ({ arrayValue: { values: l.map(s) } })
+  for (const [ad, fields] of Object.entries({
+    'okunan duyuruları': { okunanDuyurular: liste('x') }, 'görülen sürümü': { gorulenSurum: s('1.0.0') },
+    'okundu bilgisiyle rolünü': { okunanDuyurular: liste('x'), rol: s('admin') }, 'okundu bilgisiyle adını': { gorulenSurum: s('1.0.0'), ad: s('x') },
+  }))
+    for (const kim of [eposta, 'baskasi@example.com']) {
+      const maske = Object.keys(fields).map((x) => `updateMask.fieldPaths=${x}`).join('&')
+      ekle(`izinliler: ${kim === eposta ? 'kendi' : 'başkasının'} ${ad} yazma`, `/izinliler/${kim}?${maske}`, { yontem: 'PATCH', govde: { fields } })
+    }
   ekle('izinliler: kendi kaydını okuma', `/izinliler/${eposta}`, { yontem: 'GET' })
   ekle('koleksiyon adlarını öğrenme', ':listCollectionIds', { govde: {} })
   return d

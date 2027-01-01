@@ -114,7 +114,7 @@ const bolumler = {
       ad: 'Bora',
       oncesi: async () => {
         await sec(s, 'Erkek')
-        await s.locator('label', { hasText: /^Eşi/ }).locator('select').selectOption({ label: 'Ayla' })
+        await s.getByLabel('Eş ekle').selectOption({ label: 'Ayla' })
         await s.getByLabel('Renk ve desen').fill('Yılan derisi desenli')
         await s.getByLabel('Duyuru yayınla').check()
         await s.getByLabel('Günlüğe ekle').check()
@@ -282,14 +282,13 @@ const bolumler = {
     }, sec)
     // Çizimin solundaki sekizde bir boştur; yazı oraya uzanabilir
     for (const [en, boy] of BOYLAR)
-      for (const tema of ['koyu', 'acik']) {
+      {
         await s.setViewportSize({ width: en, height: boy })
-        await s.evaluate((t) => (document.documentElement.dataset.tema = t), tema)
         const o = await olc('.kapak > img')
-        const ad = `${en}x${boy} ${tema} ${JSON.stringify(o)}`
+        const ad = `${en}x${boy} ${JSON.stringify(o)}`
         assert.ok(!o.tasma && o.h.l >= 0 && o.h.r <= en, `yazı taşıyor ${ad}`)
         assert.ok(en >= 1024 ? Math.max(o.h.r, o.p.r) <= o.f.l + o.f.w * 0.125 : o.f.b <= o.h.t, `balıkla çakışıyor ${ad}`)
-        if (process.env.GORUNTU && [1440, 1024, 768, 360].includes(en)) await s.screenshot({ path: `${process.env.GORUNTU}/cizim-${en}-${tema}.png` })
+        if (process.env.GORUNTU && [1440, 1024, 768, 360].includes(en)) await s.screenshot({ path: `${process.env.GORUNTU}/cizim-${en}.png` })
       }
     await s.setViewportSize({ width: 1440, height: 900 })
     await s.goto(KOK + '/yonetim/ana-sayfa')
@@ -302,15 +301,14 @@ const bolumler = {
     await s.goto(KOK + '/')
     await s.locator('.kapak-foto img').waitFor()
     for (const [en, boy] of BOYLAR)
-      for (const tema of ['koyu', 'acik']) {
+      {
         await s.setViewportSize({ width: en, height: boy })
-        await s.evaluate((t) => (document.documentElement.dataset.tema = t), tema)
         const o = await olc('.kapak-foto img')
-        const ad = `${en}x${boy} ${tema} ${JSON.stringify(o)}`
+        const ad = `${en}x${boy} ${JSON.stringify(o)}`
         assert.ok(Math.abs(o.f.w / o.f.h - 4 / 3) < 0.02, `oran ${ad}`)
         assert.ok(o.f.l >= o.k.l - 1 && o.f.r <= o.k.r + 1 && o.f.t >= o.k.t - 1 && o.f.b <= o.k.b + 1, `kesiliyor ${ad}`)
         assert.ok(en >= 1024 ? Math.max(o.h.r, o.p.r) <= o.f.l : o.f.b <= o.h.t + 1, `yazıyla çakışıyor ${ad}`)
-        if (process.env.GORUNTU && [1440, 360].includes(en)) await s.screenshot({ path: `${process.env.GORUNTU}/kapak-${en}-${tema}.png` })
+        if (process.env.GORUNTU && [1440, 360].includes(en)) await s.screenshot({ path: `${process.env.GORUNTU}/kapak-${en}.png` })
       }
     await s.setViewportSize({ width: 1440, height: 900 })
     await s.goto(KOK + '/yonetim/ana-sayfa')
@@ -393,7 +391,7 @@ const bolumler = {
   },
 
   async giris() {
-    const s = await ac({ rol: null, tema: 'acik' })
+    const s = await ac({ rol: null })
     await s.goto(KOK + '/')
     await s.getByRole('button', { name: GOOGLE }).waitFor()
     await s.locator('.giris-sahne > img').evaluate((i) => i.decode())
@@ -430,7 +428,7 @@ const bolumler = {
       await s.goto(KOK + '/yonetim')
       const menu = s.locator('#profil-menusu')
       const satirlar = async () => { await sec(s, 'Profil menüsü'); await menu.waitFor(); return (await menu.innerText()).split('\n').map((x) => x.trim()).filter(Boolean) }
-      assert.deepEqual(await satirlar(), ['DY', 'Deneme Yönetici', 'Ayarlar', 'Kullanıcılar', 'Yönetim', 'Üye görünümü', 'Çıkış yap'])
+      assert.deepEqual(await satirlar(), ['DY', 'Deneme Yönetici', 'Ayarlar', 'Güncellemeler', 'Kullanıcılar', 'Yönetim', 'Üye görünümü', 'Çıkış yap'])
       const k = await menu.boundingBox()
       const d = await s.getByRole('button', { name: 'Profil menüsü' }).boundingBox()
       assert.ok(k.x >= 0 && k.x + k.width <= en && k.y >= d.y + d.height - 2, `menü yeri ${JSON.stringify([k, d])}`)
@@ -438,7 +436,7 @@ const bolumler = {
       await s.keyboard.press('Escape')
       await menu.waitFor({ state: 'hidden' })
       await sec(s, 'Profil menüsü')
-      await s.mouse.click(20, 400)
+      await s.mouse.click(8, 600)
       await menu.waitFor({ state: 'hidden' })
       for (const ad of ['Ana menü', 'Alt menü']) assert.equal(await s.getByLabel(ad).getByText('Ayarlar').count(), 0)
 
@@ -446,7 +444,7 @@ const bolumler = {
       await profil(s, 'Üye görünümü')
       const cubuk = s.getByRole('button', { name: 'Üye görünümündesin · Kapat' })
       await cubuk.waitFor()
-      assert.deepEqual(await satirlar(), ['DY', 'Deneme Yönetici', 'Ayarlar', 'Çıkış yap'])
+      assert.deepEqual(await satirlar(), ['DY', 'Deneme Yönetici', 'Ayarlar', 'Güncellemeler', 'Çıkış yap'])
       await s.keyboard.press('Escape')
       for (const yol of ['/', '/baliklar', '/gunluk', '/duyurular']) {
         await s.goto(KOK + yol)
@@ -511,13 +509,13 @@ const bolumler = {
   },
 
   async menuKisileri() {
-    for (const [en, boy, tema] of [[360, 640, 'koyu'], [1280, 800, 'acik'], [360, 740, 'acik'], [1280, 800, 'koyu']]) {
-      const s = await ac({ en, boy, tema })
+    for (const [en, boy] of [[360, 640], [1280, 800]]) {
+      const s = await ac({ en, boy })
       await s.addInitScript(() => {
         if (localStorage.getItem('sahte.kisiler')) return
         const k = (n, ek) => ({ eposta: `kisi${n}@ornek.test`, rol: 'uye', ad: `Kişi ${n}`, uyelik: '2026-06-01T10:00:00Z', renk: n % 12, ...ek })
         localStorage.setItem('sahte.kisiler', JSON.stringify([
-          { eposta: 'ana@ornek.test', rol: 'admin', ana: true, ad: 'Deneme Yönetici', uyelik: '2026-05-01T10:00:00Z', sonGiris: '2027-01-01T13:22:00Z' },
+          { eposta: 'ana@ornek.test', rol: 'admin', ana: true, ad: 'Deneme Yönetici', uyelik: '2026-05-01T10:00:00Z', sonGiris: '2027-01-01T13:22:00Z', gorulenSurum: '99.0.0' },
           k(1, { ad: 'ismail Çok Uzun Adlı Bir Kişi Soyadıdauzun', rol: 'admin', sonGiris: '2026-12-31T13:22:00Z' }), ...Array.from({ length: 14 }, (_, n) => k(n + 2, n ? {} : { ad: undefined })),
         ]))
       })
@@ -547,8 +545,8 @@ const bolumler = {
           kontrast: Math.min(...resimler.map((x) => { const [a, b] = [renk(x.color), renk(x.backgroundColor)].sort((p, q) => q - p); return (a + 0.05) / (b + 0.05) })),
         }
       })
-      if (process.env.RESIM) await s.screenshot({ path: `${process.env.RESIM}/menu-${en}-${tema}.png` })
-      assert.ok(o.sigar && o.yatay && o.tekSatir && o.kayar && o.renk === 12 && o.kontrast >= 4.5, `${en} ${tema} ${JSON.stringify(o)}`)
+      if (process.env.RESIM) await s.screenshot({ path: `${process.env.RESIM}/menu-${en}.png` })
+      assert.ok(o.sigar && o.yatay && o.tekSatir && o.kayar && o.renk === 12 && o.kontrast >= 4.5, `${en} ${JSON.stringify(o)}`)
 
       // Rol: önce sorar, vazgeçince değişmez, menü açık kalır
       const rol = satir('Kişi 5').locator('select')
@@ -625,13 +623,13 @@ const bolumler = {
   async baliklar() {
     const gun = (n) => { const t = new Date(Date.now() - n * 864e5); return { yil: t.getFullYear(), ay: t.getMonth() + 1, gun: t.getDate() } }
     const b64 = (f) => f.buffer.toString('base64')
-    const s = await ac({ tema: 'acik', en: 1280, boy: 900 })
+    const s = await ac({ en: 1280, boy: 900 })
     await s.goto(KOK + '/')
     const ortak = { turId: 'lepistes' }
     await doldur(s, {
-      fotolar: { a: b64(foto.kart), b: b64(foto.orijinal) },
+      fotolar: { a: b64(foto.kart), b: b64(foto.orijinal), acik: b64(foto.acik) },
       kartlar: [
-        { id: 'eski', ...ortak, ad: 'Eski', cinsiyet: { deger: 'erkek' }, gelisTarihi: gun(40), gorsel: { fotoId: 'a' }, orijinal: { fotoId: 'b', tarih: gun(12), aciklama: 'İlk gün' }, saglik: [{ tarih: gun(20), metin: 'Eski not' }], ayirtEdici: 'Gizli bilgi', not: 'Gizli not' },
+        { id: 'eski', ...ortak, gorselAcik: { fotoId: 'acik' }, ad: 'Eski', cinsiyet: { deger: 'erkek' }, gelisTarihi: gun(40), gorsel: { fotoId: 'a' }, orijinal: { fotoId: 'b', tarih: gun(12), aciklama: 'İlk gün' }, saglik: [{ tarih: gun(20), metin: 'Eski not' }], ayirtEdici: 'Gizli bilgi', not: 'Gizli not' },
         { id: 'yeni', ...ortak, ad: 'Taze', cinsiyet: { deger: 'disi' }, hat: 'ozel', gelisTarihi: gun(3), anneAd: { id: 'x', ad: 'Pamuk', vefat: true, not: 'Kırmızıydı' }, yildiz: true },
         { id: 'genc', ...ortak, ad: 'Civan', evre: 'genc', gelisTarihi: { yil: new Date().getFullYear() - 1 } },
         { id: 'dogan', turId: 'neon', ad: 'Parla', gelis: 'dogum' },
@@ -652,9 +650,6 @@ const bolumler = {
     assert.match((await yazi('Civan'))[2], /^1 yıl.* önce geldi \(Tahmini\)$/)
     assert.deepEqual(await s.locator('article:has(.yeni-etiketi) .font-baslik.text-xl').allInnerTexts(), ['Taze', 'Parla'])
     assert.equal(await s.locator('.ozel-tur').count(), 1)
-    // Açık temada kutu yok: yalnızca yuvarlak köşeli fotoğraf, yazılar sayfanın üstünde
-    assert.deepEqual(await s.locator('article').first().evaluate((e) => [getComputedStyle(e).backgroundColor, getComputedStyle(e).boxShadow, getComputedStyle(e.querySelector('.eser-ic')).borderTopWidth, getComputedStyle(e.querySelector('.eser-ic')).borderTopLeftRadius]), ['rgba(0, 0, 0, 0)', 'none', '0px', '16px'])
-
     // Menü çizgisi tektir ve seçili sayfanın altına kayar
     const cizgi = () => s.evaluate(() => { const c = document.querySelector('.menu-cizgisi').getBoundingClientRect(), a = document.querySelector('[aria-label="Ana menü"] [aria-current]').getBoundingClientRect(); return Math.abs(c.left - a.left - 14) < 1 && Math.abs(c.right - a.right + 14) < 1 })
     assert.ok(await cizgi())
@@ -737,21 +732,211 @@ const bolumler = {
     await sec(s, 'Evet, sil')
     await fp.locator('li').nth(1).waitFor({ state: 'detached' })
 
-    // Form: açık tema görseli, yalnızca ad, kartlı yavru
+    // Form: yalnızca ad, kartlı yavru. Açık tema görseli alanı yoktur, yüklenmiş görsel durur ama gösterilmez.
     await s.goto(KOK + '/yonetim/duzenle/kart/eski')
-    await alan(s, 'Açık tema görseli (isteğe bağlı)').locator('input[type=file]').first().setInputFiles(foto.acik)
-    await alan(s, 'Açık tema görseli (isteğe bağlı)').getByRole('img', { name: 'Seçilen fotoğraf' }).waitFor()
+    assert.equal(await s.getByText(/açık tema/i).count(), 0)
     await s.locator('label', { hasText: /^Babası/ }).locator('select').selectOption({ label: 'Kartı yok, yalnızca adını yazacağım' })
     await s.getByLabel('Balığın adı').fill('Duman')
     await s.getByLabel('Yavru ekle').selectOption({ label: 'Civan' })
     await kaydet(s)
     await dd('Babası').getByRole('button', { name: 'Duman' }).waitFor()
     await dd('Yavruları').getByRole('link', { name: 'Civan' }).waitFor()
-    await s.locator('.sahne.acik-zemin img').first().waitFor()
-    const kose = await s.locator('.sahne img').first().evaluate((i) => { const c = document.createElement('canvas').getContext('2d'); c.drawImage(i, 0, 0); return [...c.getImageData(3, 3, 1, 1).data] })
-    assert.ok(kose.every((x) => x > 250), `saydam zemin beyaz saklanmalı ${kose}`)
     const saklanan = await s.evaluate(async () => { const { YerelDepo } = await import('/testler/sahte/yerelDepo.ts'); return (await new YerelDepo().oku()).kartlar.find((k) => k.id === 'eski') })
-    assert.deepEqual([saklanan.ayirtEdici, saklanan.not, saklanan.hastaliklar.length], ['Gizli bilgi', 'Gizli not', 1])
+    assert.deepEqual([saklanan.ayirtEdici, saklanan.not, saklanan.hastaliklar.length, saklanan.gorselAcik?.fotoId], ['Gizli bilgi', 'Gizli not', 1, 'acik'])
+    assert.ok(await s.evaluate(async () => { const { YerelDepo } = await import('/testler/sahte/yerelDepo.ts'); return !!(await new YerelDepo().fotoOku('acik', 'buyuk')) }), 'açık tema görseli silinmez')
+  },
+
+  async esler() {
+    const s = await ac({ en: 360, boy: 740 })
+    await s.goto(KOK + '/')
+    // Eski biçim: tek eş, iki tarafta
+    await doldur(s, { kartlar: [
+      { id: 'a', turId: 'lepistes', ad: 'Ayla', cinsiyet: { deger: 'disi' }, esId: 'b' }, { id: 'b', turId: 'lepistes', ad: 'Bora', cinsiyet: { deger: 'erkek' }, esId: 'a' },
+      { id: 'c', turId: 'lepistes', ad: 'Can', cinsiyet: { deger: 'erkek' } }, { id: 'd', turId: 'lepistes', ad: 'Yalnız' },
+    ] })
+    const basliklar = () => s.locator('dialog dt').allInnerTexts().then((l) => l.filter((x) => /^(Annesi|Babası|Eş|Yavru)/.test(x)))
+    const git = async (id) => { await s.goto(KOK + '/kart/' + id); await s.reload(); await kartAdi(s).waitFor() }
+    const es = () => s.locator('dialog dt', { hasText: /^Eş/ }).locator('+ dd')
+    await git('d')
+    assert.deepEqual([await basliklar(), await es().innerText()], [['Eşi'], '-'], 'boş akrabalar gizli, eş "-"')
+    await git('a')
+    assert.equal(await es().innerText(), 'Bora')
+
+    // İkinci eş kartla, üçüncüsü adla; kendisi ve eklenmiş eş seçenekte yok
+    await s.goto(KOK + '/yonetim/duzenle/kart/a')
+    const secenek = async () => (await s.getByLabel('Eş ekle').innerText()).split('\n').map((x) => x.trim())
+    assert.ok(!(await secenek()).some((x) => /Ayla|Bora/.test(x)), 'kendisi ve ekli eş seçilemez')
+    for (const ad of ['Annesi', 'Babası', 'Yavruları']) await s.getByText(ad, { exact: true }).first().waitFor()
+    await s.getByLabel('Eş ekle').selectOption({ label: 'Can' })
+    await s.getByLabel('Eş ekle').selectOption({ label: 'Kartı yok, yalnızca adını yazacağım' })
+    await s.getByLabel('Balığın adı').fill('bora ')
+    await kaydet(s)
+    await s.getByText('bora zaten eşleri arasında.').waitFor()
+    await s.getByLabel('Balığın adı').fill('Duman')
+    await kaydet(s)
+    await kartAdi(s).waitFor()
+    assert.deepEqual([(await es().innerText()).split('\n').map((x) => x.trim()).filter(Boolean), await basliklar()], [['Bora', 'Can', 'Duman'], ['Eşleri']])
+    const ustler = await es().locator('a,button').evaluateAll((l) => l.map((e) => e.getBoundingClientRect().top))
+    assert.ok(ustler[0] < ustler[1] && ustler[1] < ustler[2], 'eşler alt alta')
+    if (process.env.RESIM) await s.locator('dialog dt', { hasText: 'Eşleri' }).scrollIntoViewIfNeeded().then(() => s.screenshot({ path: `${process.env.RESIM}/esler-360.png` }))
+    await es().getByRole('link', { name: 'Can' }).click()
+    await s.locator('#kart-adi', { hasText: 'Can' }).waitFor()
+    await es().getByRole('link', { name: 'Ayla' }).waitFor()
+
+    // Yalnızca çıkarılan bağlantı kalkar
+    await s.goto(KOK + '/yonetim/duzenle/kart/a')
+    await sec(s, 'Bora: eşlerden çıkar')
+    await kaydet(s)
+    await kartAdi(s).waitFor()
+    await git('b')
+    assert.equal(await es().innerText(), '-')
+    await git('c')
+    assert.equal(await es().innerText(), 'Ayla')
+  },
+
+  async okunma() {
+    const s = await ac({ en: 1280, boy: 850, rol: 'uye' })
+    await s.addInitScript(() => localStorage.setItem('sahte.yenilik', '1'))
+    await s.goto(KOK + '/')
+    const kisiKoy = (ek) => s.evaluate((ek) => localStorage.setItem('sahte.kisiler', JSON.stringify([
+      { eposta: 'ana@ornek.test', rol: 'admin', ana: true, ad: 'Deneme Yönetici', uyelik: '2026-05-01T10:00:00Z', sonGiris: '2026-06-01T10:00:00Z', gorulenSurum: '99.0.0' },
+      { eposta: 'uye@ornek.test', rol: 'uye', ad: 'Ikinci Üye', uyelik: '2026-06-06T10:00:00Z', sonGiris: '2026-06-07T10:00:00Z', ...ek }])), ek)
+    await kisiKoy({})
+    const gunOnce = (n) => new Date(Date.now() - n * 864e5).toISOString()
+    await doldur(s, {
+      fotolar: { f: foto.kart.buffer.toString('base64') },
+      kartlar: [{ id: 'k', turId: 'lepistes', ad: 'Işıl', gorsel: { fotoId: 'f' } }],
+      duyurular: [
+        { id: 'd1', baslik: 'Yeni üye: Işıl', metin: 'Mavi kuyruklu bir erkek.', kapak: { fotoId: 'f' }, kartId: 'k', giristeGoster: true },
+        { id: 'd2', baslik: 'Filtre değişti', metin: 'Su birkaç gün bulanık olabilir.', giristeGoster: true, olusturma: gunOnce(1) },
+        { id: 'd3', baslik: 'Sessiz duyuru', olusturma: '2026-11-22T10:00:00Z' },
+        { id: 'd0', baslik: 'Üyelikten önceki', giristeGoster: true, olusturma: '2026-05-05T10:00:00Z' },
+      ],
+    })
+    const resim = async (ad) => { if (process.env.RESIM) { await s.waitForTimeout(350); await s.screenshot({ path: `${process.env.RESIM}/${ad}.png` }) } }
+    const p = s.locator('dialog.karsilama')
+    const baslik = (ad) => p.getByRole('heading', { name: ad, exact: true })
+    for (const [en, boy] of [[1280, 850], [360, 740]]) {
+      await s.setViewportSize({ width: en, height: boy })
+      await kisiKoy({})
+      await s.reload()
+      await baslik('Yeni üye: Işıl').waitFor()
+      assert.equal(await s.locator('dialog').count(), 1, 'üst üste pencere açılmaz')
+      await p.locator('.karsilama-kapak img').waitFor()
+      const o = await p.locator('.karsilama-kapak').evaluate((e) => { const k = e.getBoundingClientRect(), i = e.querySelector('img'); return { oran: k.width / k.height - i.naturalWidth / i.naturalHeight, sol: k.left, sag: innerWidth - k.right, tasma: e.closest('dialog').scrollWidth > e.closest('dialog').clientWidth } })
+      assert.ok(Math.abs(o.oran) < 0.02 && o.sol >= 0 && o.sag >= 0 && !o.tasma, `kapak kesilmez ${JSON.stringify(o)}`)
+      await resim(`karsilama-kapakli-${en}`)
+      await p.getByText('1 / 3').waitFor()
+      // Duyurular'ın yanında kırmızı sayı, telefonda da
+      const sayi = s.getByLabel(en < 1024 ? 'Alt menü' : 'Ana menü').getByLabel('3 yeni')
+      await sayi.waitFor()
+      await sec(s, 'İleri')
+      await baslik('Filtre değişti').waitFor()
+      await resim(`karsilama-sade-${en}`)
+      await sec(s, 'İleri')
+      await baslik('Yenilikler').waitFor()
+      assert.deepEqual(await p.getByRole('heading', { level: 3 }).allInnerTexts(), ['Küçük düzeltmeler', 'Birden fazla eş'], 'kaçırılanlar yeniden eskiye, açılış hariç')
+      await resim(`karsilama-yenilik-${en}`)
+      await sec(s, 'Bitir')
+      await p.waitFor({ state: 'detached' })
+      await s.reload()
+      await s.getByLabel('1 yeni').filter({ visible: true }).waitFor() // girişte gösterilmeyen duyuru
+      await s.waitForTimeout(300)
+      assert.equal(await p.count(), 0, 'kapatılan bir daha çıkmaz')
+    }
+    // Duyurular: sayı kalkar, "Yeni" yazar, gün başlıkları yeniden eskiye
+    await s.goto(KOK + '/duyurular')
+    await s.locator('article', { hasText: 'Sessiz duyuru' }).getByText('Yeni', { exact: true }).waitFor()
+    await s.waitForFunction(() => !document.querySelector('[aria-label$=" yeni"]'))
+    assert.deepEqual(await s.locator('main h2').allInnerTexts(), ['Bugün', 'Dün', '22 Kasım 2026', '5 Mayıs 2026'])
+    assert.equal(await s.locator('article').getByText('Yeni', { exact: true }).count(), 1)
+    await resim('duyurular-360')
+    await s.setViewportSize({ width: 1280, height: 850 })
+    await resim('duyurular-1280')
+
+    // Tümünü geç hepsini kapatır; Kartı gör yalnızca görüleni
+    await kisiKoy({})
+    await s.goto(KOK + '/')
+    await s.reload()
+    await p.getByRole('button', { name: 'Kartı gör' }).click()
+    await s.locator('#kart-adi', { hasText: 'Işıl' }).waitFor()
+    await s.waitForTimeout(300)
+    await s.goto(KOK + '/')
+    await s.reload()
+    await baslik('Filtre değişti').waitFor()
+    await sec(s, 'Tümünü geç')
+    await p.waitFor({ state: 'detached' })
+    await s.reload()
+    await s.getByLabel('1 yeni').first().waitFor()
+    assert.equal(await p.count(), 0)
+
+    // Yeni üyeye eskiler gösterilmez
+    await kisiKoy({ uyelik: new Date().toISOString() })
+    await s.reload()
+    await s.locator('.kapak').waitFor()
+    await s.waitForTimeout(300)
+    assert.deepEqual([await p.count(), await s.getByLabel(/ yeni$/).count()], [0, 0])
+
+    // Güncellemeler: ana sayfadan açılır, maddeler görünür, kapanır
+    await s.getByRole('link', { name: /Küçük düzeltmeler/ }).scrollIntoViewIfNeeded()
+    await resim('son-guncelleme-1280')
+    await s.getByRole('link', { name: /Küçük düzeltmeler/ }).click()
+    await s.getByText('Süreler artık doğru ilerliyor.').waitFor()
+    assert.deepEqual(await s.locator('main h2').allInnerTexts(), [new Date(Date.now() - 36e5).toDateString() === new Date().toDateString() ? 'Bugün' : 'Dün', '22 Kasım 2026', '5 Haziran 2026'])
+    const dugme = s.getByRole('button', { name: /Birden fazla eş/ })
+    assert.equal(await dugme.getAttribute('aria-expanded'), 'false')
+    await dugme.click()
+    await s.locator('#surum-98-1-0').getByText('İyileştirme', { exact: true }).waitFor()
+    await resim('guncellemeler-1280')
+    await s.setViewportSize({ width: 360, height: 740 })
+    await resim('guncellemeler-360')
+    await s.locator('footer').getByRole('link', { name: 'Sürüm 98.1.1' }).waitFor()
+    await profil(s, 'Güncellemeler')
+
+    // Yazarken: Girişte göster, önizleme; yayınlayanın kendisine okunmamış görünmez
+    const y = await ac({ en: 360, boy: 740 })
+    await y.goto(KOK + '/yonetim/ekle/duyuru')
+    await y.getByLabel('Başlık (zorunlu)').fill('Deneme')
+    await y.getByText('Taslak kaydedildi').waitFor()
+    await y.waitForTimeout(1200)
+    await y.getByLabel('Girişte göster').check()
+    await sec(y, 'Önizle')
+    await y.locator('dialog.karsilama').getByRole('heading', { name: 'Deneme' }).waitFor()
+    await y.keyboard.press('Escape')
+    await y.locator('dialog.karsilama').waitFor({ state: 'detached' })
+    await kaydet(y)
+    await y.getByText('Az önce').waitFor()
+    await y.goto(KOK + '/')
+    await y.reload()
+    await y.getByText('Deneme', { exact: true }).waitFor()
+    await y.waitForTimeout(300)
+    assert.deepEqual([await y.locator('dialog').count(), await y.getByLabel(/ yeni$/).count()], [0, 0])
+  },
+
+  async saat() {
+    // Cihazın saati üç saat ileri ya da geri: süreler yine doğru, düzenleyince sıfırlanmaz
+    for (const kayma of [3, -3]) {
+      const s = await ac()
+      await s.clock.install({ time: Date.now() + kayma * 36e5 })
+      await s.goto(KOK + '/yonetim/ekle/duyuru')
+      await s.getByLabel('Başlık (zorunlu)').fill('Saatli')
+      await s.clock.runFor(1000)
+      await kaydet(s)
+      await s.getByText('Az önce').waitFor()
+      const olusturma = () => s.evaluate(async () => { const { YerelDepo } = await import('/testler/sahte/yerelDepo.ts'); return (await new YerelDepo().oku()).duyurular[0].olusturma })
+      const ilk = await olusturma()
+      assert.ok(Math.abs(Date.parse(ilk) - Date.now()) < 15000, `sunucu saatiyle yazılmalı ${ilk}`)
+      await s.clock.runFor(5 * 60_000)
+      await s.getByText('5 dakika önce').waitFor()
+      await sec(s, 'Saatli: düzenle').catch(() => s.getByRole('link', { name: 'Saatli: düzenle' }).click())
+      await s.getByLabel('Başlık (zorunlu)').fill('Saatli 2')
+      await kaydet(s)
+      await s.getByRole('heading', { name: 'Saatli 2' }).waitFor()
+      assert.equal(await olusturma(), ilk, 'düzenleyince süre sıfırlanmaz')
+      await s.goto(KOK + '/')
+      await s.locator('main a', { hasText: 'Saatli 2' }).getByText(/dakika önce/).waitFor()
+      await s.context().close()
+    }
   },
 
   async klavye() {

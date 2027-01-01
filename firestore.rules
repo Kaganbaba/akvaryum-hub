@@ -47,7 +47,7 @@ service cloud.firestore {
       allow list: if admin();
 
       allow create: if anaKaydi() || uyeEkleme();
-      allow update: if girisYazma() || rolDegistirme() || yanlisUyelikSilme();
+      allow update: if girisYazma() || okunduYazma() || rolDegistirme() || yanlisUyelikSilme();
       allow delete: if admin() && baskasi();
 
       // Ana admine ve kişinin kendi kaydına dokunulamaz.
@@ -96,6 +96,21 @@ service cloud.firestore {
               && request.time >= resource.data.sonGiris + duration.value(1, 'h')
             : request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ad', 'sonGiris', 'uyelik'])
               && request.resource.data.uyelik == request.time);
+      }
+
+      // Kişi kendi kaydına yalnızca okuduğu duyuruları ekler ve gördüğü son sürümü yazar.
+      // Başka hiçbir alan değişemez, okunanlar listesinden bir şey çıkarılamaz.
+      function okunduYazma() {
+        let yeni = request.resource.data;
+        let okunan = yeni.get('okunanDuyurular', []);
+        return dogrulanmis()
+          && kisi == eposta()
+          && yeni.diff(resource.data).affectedKeys().hasOnly(['okunanDuyurular', 'gorulenSurum'])
+          && okunan is list
+          && okunan.size() <= 1000
+          && okunan.hasAll(resource.data.get('okunanDuyurular', []))
+          && okunan.join(',').size() <= 40000
+          && yeni.get('gorulenSurum', '0.0.0').matches('[0-9]{1,4}[.][0-9]{1,4}[.][0-9]{1,4}');
       }
 
       // Henüz girmemiş kişide eskiden kalan üyelik tarihi yalnızca silinebilir.

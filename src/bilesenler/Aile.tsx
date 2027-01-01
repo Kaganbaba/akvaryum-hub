@@ -1,6 +1,6 @@
 import { Plus, X } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
-import { ebeveynAlani, kartAdi, turkceSirala, yavrulari } from '../alan/kurallar'
+import { ebeveynAlani, esAdListesi, esIdleri, kartAdi, turkceSirala, yavrulari } from '../alan/kurallar'
 import { yeniId, type DisBalik, type Kart, type Tahminli } from '../alan/tipler'
 import { useOturum } from '../giris/Oturum'
 import { useVeri } from '../veri/Baglam'
@@ -11,7 +11,7 @@ import { Anma } from './Etiketler'
 import { Alan, KartSec, Kutucuk, MetinGir } from './form'
 import { Pencere } from './Pencere'
 
-type AdAlani = 'esAd' | 'anneAd' | 'babaAd' | 'yavruAdlari'
+type AdAlani = 'esAdlari' | 'anneAd' | 'babaAd' | 'yavruAdlari'
 
 // ---- Bilgi kartında ----
 
@@ -28,15 +28,17 @@ export function AileBolumu({ kart }: { kart: Kart }) {
   const ad = (alan: AdAlani, balik?: DisBalik) => balik && (
     <span key={balik.id}><button type="button" className={balik.vefat ? BAG_ANMA : BAG} onClick={() => setAcik({ alan, balik })}>{balik.ad}{balik.vefat && <Anma />}</button>{balik.tahmini && ' (Tahmini)'}</span>
   )
+  const anne = bag(kart.anneId?.deger, kart.anneId?.tahmini) ?? ad('anneAd', kart.anneAd)
+  const baba = bag(kart.babaId?.deger, kart.babaId?.tahmini) ?? ad('babaAd', kart.babaAd)
+  const esler = [...esIdleri(kart).flatMap((id) => bag(id) ?? []), ...esAdListesi(kart).flatMap((e) => ad('esAdlari', e) ?? [])]
+  const yavruBaglari = [...yavrular.map((y) => bag(y.id)), ...(kart.yavruAdlari ?? []).map((y) => ad('yavruAdlari', y))]
   return (
     <Bolum baslik="Aile">
       <Alanlar yanYana>
-        <Bilgi ad="Annesi">{bag(kart.anneId?.deger, kart.anneId?.tahmini) ?? ad('anneAd', kart.anneAd)}</Bilgi>
-        <Bilgi ad="Babası">{bag(kart.babaId?.deger, kart.babaId?.tahmini) ?? ad('babaAd', kart.babaAd)}</Bilgi>
-        <Bilgi ad="Eşi">{bag(kart.esId) ?? ad('esAd', kart.esAd)}</Bilgi>
-        <Bilgi ad="Yavruları">
-          {yavrular.length + (kart.yavruAdlari?.length ?? 0) > 0 && <span className="flex flex-wrap gap-x-5">{yavrular.map((y) => bag(y.id))}{kart.yavruAdlari?.map((y) => ad('yavruAdlari', y))}</span>}
-        </Bilgi>
+        {anne && <Bilgi ad="Annesi">{anne}</Bilgi>}
+        {baba && <Bilgi ad="Babası">{baba}</Bilgi>}
+        <Bilgi ad={esler.length > 1 ? 'Eşleri' : 'Eşi'}>{esler.length > 0 && <span className="grid justify-items-start">{esler}</span>}</Bilgi>
+        {yavruBaglari.length > 0 && <Bilgi ad="Yavruları"><span className="flex flex-wrap gap-x-5">{yavruBaglari}</span></Bilgi>}
       </Alanlar>
       {acik && <AdPenceresi kart={kart} {...acik} kapat={() => setAcik(undefined)} />}
     </Bolum>
@@ -110,28 +112,27 @@ export function AkrabaGir({ etiket, id, balik, degis, uygun, tahminli, tahminiGe
   )
 }
 
-export function YavruGir({ kart, idler, idlerDegis, adlar = [], adlarDegis }: {
-  kart: Kart
+interface ListeGirdisi {
   idler: string[]
   idlerDegis: (l: string[]) => void
   adlar?: DisBalik[]
   adlarDegis: (l: DisBalik[]) => void
-}) {
-  const { v } = useVeri()
-  const alan = ebeveynAlani(kart)
-  // Başka bir annesi ya da babası yazılı olan balık listede çıkmaz ki üstüne yazılmasın.
-  const uygun = (k: Kart) => !!alan && k.id !== kart.id && k.turId === kart.turId && !idler.includes(k.id) && !k[alan] && ![kart.anneId?.deger, kart.babaId?.deger, kart.esId].includes(k.id)
+}
+
+/** Birden fazla akraba: kart seçilir ya da adı yazılır. */
+function ListeGir({ etiket, ekle, cikar, idler, idlerDegis, adlar = [], adlarDegis, uygun, not }: ListeGirdisi & { etiket: string; ekle: string; cikar: string; uygun: (k: Kart) => boolean; not?: string | false }) {
+  const { v, ham } = useVeri()
   return (
-    <Alan etiket="Yavruları" grup>
+    <Alan etiket={etiket} grup>
       {idler.length > 0 && (
         <ul className="flex flex-wrap gap-2">
           {idler.map((id) => {
-            const k = v.kartlar.find((x) => x.id === id)
+            const k = ham.kartlar.find((x) => x.id === id)
             const ad = k ? kartAdi(k, v.turler) : 'Silinmiş kart'
             return (
               <li key={id} className="flex items-center rounded-xl border border-cizgi pl-4">
-                {ad}{k?.vefat && <Anma />}
-                <button type="button" className="simge-dugme" aria-label={`${ad}: yavrulardan çıkar`} onClick={() => idlerDegis(idler.filter((x) => x !== id))}><X size={17} /></button>
+                {ad}{k?.vefat && <Anma />}{k?.silindi && ' (çöp kutusunda)'}
+                <button type="button" className="simge-dugme" aria-label={`${ad}: ${cikar}`} onClick={() => idlerDegis(idler.filter((x) => x !== id))}><X size={17} /></button>
               </li>
             )
           })}
@@ -143,14 +144,33 @@ export function YavruGir({ kart, idler, idlerDegis, adlar = [], adlarDegis }: {
         </AdAlanlari>
       ))}
       <KartSec
-        ad="Yavru ekle"
-        bos="Yavru ekle"
+        ad={ekle}
+        bos={ekle}
         deger={undefined}
         degis={(id) => id && idlerDegis([...idler, id])}
-        uygun={uygun}
+        uygun={(k) => !idler.includes(k.id) && uygun(k)}
         adla={{ secili: false, sec: () => adlarDegis([...adlar, { id: yeniId(), ad: '' }]) }}
       />
-      {!alan && <span className="text-[0.95rem] text-yazi2">Kartı olan bir yavru seçmek için önce yukarıdan cinsiyetini seç.</span>}
+      {not && <span className="text-[0.95rem] text-yazi2">{not}</span>}
     </Alan>
+  )
+}
+
+export const EsGir = ({ uygun, ...p }: ListeGirdisi & { uygun: (k: Kart) => boolean }) => (
+  <ListeGir {...p} etiket={p.idler.length + (p.adlar?.length ?? 0) > 1 ? 'Eşleri' : 'Eşi'} ekle="Eş ekle" cikar="eşlerden çıkar" uygun={uygun} />
+)
+
+export function YavruGir({ kart, esler, ...p }: ListeGirdisi & { kart: Kart; esler: string[] }) {
+  const alan = ebeveynAlani(kart)
+  return (
+    <ListeGir
+      {...p}
+      etiket="Yavruları"
+      ekle="Yavru ekle"
+      cikar="yavrulardan çıkar"
+      // Başka bir annesi ya da babası yazılı olan balık listede çıkmaz ki üstüne yazılmasın.
+      uygun={(k) => !!alan && k.id !== kart.id && k.turId === kart.turId && !k[alan] && ![kart.anneId?.deger, kart.babaId?.deger, ...esler].includes(k.id)}
+      not={!alan && 'Kartı olan bir yavru seçmek için önce yukarıdan cinsiyetini seç.'}
+    />
   )
 }

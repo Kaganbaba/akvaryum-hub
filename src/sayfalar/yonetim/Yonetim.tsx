@@ -215,14 +215,9 @@ function AnaSayfaAyari() {
         {kapakTuru === 'cizim' ? (
           <div className="foto-kutu max-w-64"><img src={cizim} alt="Kapaktaki lepistes çizimi" /></div>
         ) : (
-          <>
           <Alan etiket="Fotoğrafım" ipucu={a?.kapakFoto ? 'Çizime dönsen de fotoğrafın burada kalır.' : 'Fotoğraf seçene kadar kapakta çizim görünür. Siyah zeminli, 4:3 bir fotoğraf en iyi sonucu verir.'} grup>
             <FotoGir oran43 deger={a?.kapakFoto} degis={(kapakFoto) => koy({ kapakFoto })} />
           </Alan>
-          <Alan etiket="Açık tema görseli (isteğe bağlı)" ipucu="Saydam ya da açık zeminli görsel, 4:3. Açık temada fotoğrafının yerine geçer." grup>
-            <FotoGir oran43 acikZemin deger={a?.kapakFotoAcik} degis={(kapakFotoAcik) => koy({ kapakFotoAcik })} />
-          </Alan>
-          </>
         )}
         <Alan etiket="Kapaktaki cümle"><MetinGir deger={cumle} degis={setCumle} placeholder={SITE.kapakCumlesi} maxLength={120} /></Alan>
         <button type="button" className="dugme dugme-ana w-fit" disabled={cumle === a?.kapakCumlesi} onClick={() => koy({ kapakCumlesi: cumle })}>Cümleyi kaydet</button>

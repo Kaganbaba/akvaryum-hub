@@ -1,23 +1,21 @@
-// Bütün sayfaları dolu ve boş hâlde, iki temada ve dört ekran boyunda denetler.
-// node testler/gorunum-denetimi.mjs [ekran görüntüsü klasörü] [koyu | acik]
-// İki tema ayrı ayrı ve aynı anda çalıştırılabilir.
+// Bütün sayfaları dolu ve boş hâlde, dört ekran boyunda denetler.
+// node testler/gorunum-denetimi.mjs [ekran görüntüsü klasörü]
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { doldur, ortamKur } from './yardimci.mjs'
 
 const cikti = process.argv[2] ?? 'test-results'
 mkdirSync(cikti, { recursive: true })
-const { KOK, foto, ac, hatalar, kapat } = await ortamKur(process.argv[3] === 'acik' ? 5196 : 5197)
-const TEMALAR = process.argv[3] ? [process.argv[3]] : ['koyu', 'acik']
+const { KOK, foto, ac, hatalar, kapat } = await ortamKur(5197)
 const b64 = (f) => f.buffer.toString('base64')
 const t = new Date()
 const BUGUN = { yil: t.getFullYear(), ay: t.getMonth() + 1, gun: t.getDate() }
 const VERI = {
   fotolar: { a: b64(foto.kart), b: b64(foto.genis), c: b64(foto.orijinal), acik: b64(foto.acik) },
   kartlar: [
-    { id: 'k1', turId: 'lepistes', ad: 'Çok Uzun İsimli Gökkuşağı Balığı', cesit: 'Elektro Blue', cinsiyet: { deger: 'erkek', tahmini: true }, evre: 'yetiskin', gelis: 'alinma', gelisTarihi: { yil: 2026, ay: 5, tahmini: true }, esId: 'k2', yildiz: true, renkDesen: 'Yılan derisi desenli', saglik: [{ tarih: { yil: 2026, ay: 8, gun: 2 }, metin: 'Kuyruğunda küçük bir yırtık vardı, iyileşti.' }], gorsel: { fotoId: 'a', yapayZeka: true }, orijinal: { fotoId: 'c', tarih: { yil: 2026, ay: 5, gun: 12 } }, galeri: [{ fotoId: 'b', tarih: { yil: 2026, ay: 9 } }] },
+    { id: 'k1', turId: 'lepistes', ad: 'Çok Uzun İsimli Gökkuşağı Balığı', cesit: 'Elektro Blue', cinsiyet: { deger: 'erkek', tahmini: true }, evre: 'yetiskin', gelis: 'alinma', gelisTarihi: { yil: 2026, ay: 5, tahmini: true }, esIds: ['k2', 'k5'], esAdlari: [{ id: 'x9', ad: 'Gökçe' }], yildiz: true, renkDesen: 'Yılan derisi desenli', saglik: [{ tarih: { yil: 2026, ay: 8, gun: 2 }, metin: 'Kuyruğunda küçük bir yırtık vardı, iyileşti.' }], gorsel: { fotoId: 'a', yapayZeka: true }, orijinal: { fotoId: 'c', tarih: { yil: 2026, ay: 5, gun: 12 } }, galeri: [{ fotoId: 'b', tarih: { yil: 2026, ay: 9 } }] },
     { id: 'k2', turId: 'lepistes', ad: 'Ayla', cinsiyet: { deger: 'disi' }, hat: 'ozel', esId: 'k1', gelisTarihi: BUGUN, gorsel: { fotoId: 'b' }, hastaliklar: [{ id: 's1', baslik: 'Beyaz benek', suruyor: true, baslangic: BUGUN, belirtiler: 'Küçük beyaz noktalar', tedaviBilinmiyor: true, fotolar: [{ fotoId: 'c' }] }, { id: 's2', baslik: 'Kuyruk erimesi', baslangic: { yil: 2026, ay: 3 } }], anneAd: { id: 'x1', ad: 'Pamuk', vefat: true, tahmini: true }, yavruAdlari: [{ id: 'x2', ad: 'Cimcime' }] },
-    { id: 'k5', turId: 'lepistes', ad: 'Pembe', cinsiyet: { deger: 'disi' }, evre: 'genc', hat: 'ozel', gelisTarihi: BUGUN, gorsel: { fotoId: 'a' }, gorselAcik: { fotoId: 'acik', yapayZeka: true } },
+    { id: 'k5', turId: 'lepistes', ad: 'Pembe', cinsiyet: { deger: 'disi' }, evre: 'genc', hat: 'ozel', esIds: ['k1'], gelisTarihi: BUGUN, gorsel: { fotoId: 'a' }, gorselAcik: { fotoId: 'acik', yapayZeka: true } },
     { id: 'k3', turId: 'lepistes', evre: 'yavru', gelis: 'dogum', anneId: { deger: 'k2', tahmini: true } },
     { id: 'k4', turId: 'lepistes', ad: 'Işık', gelisTarihi: { yil: 2025, ay: 3, gun: 12 }, gorsel: { fotoId: 'a' }, hastaliklar: [{ id: 's3', baslik: 'Mantar', baslangic: { yil: 2026, ay: 10, gun: 20 } }], vefat: { tarih: { yil: 2026, ay: 11, gun: 4 }, saglikId: 's3', sebep: { deger: 'Mantar', tahmini: true } } },
   ],
@@ -35,7 +33,7 @@ const VERI = {
   olaylar: [{ id: 'o1', tarih: { yil: 2024, ay: 6 }, baslik: 'Kuruluş', metin: 'İlk su dolduruldu.' }, { id: 'o2', tarih: { yil: 2025 }, baslik: 'İlk lepistesler' }],
   ayarlar: [{ id: 'site', hikaye: 'Küçük bir cam kutuyla başladı.', sahip: 'Deneme Sahibi', kurulus: { yil: 2024, ay: 6, gun: 1 } }],
 }
-const DOLU = ['/', '/baliklar', '/baliklar/lepistes', '/bitkiler', '/gunluk', '/duyurular', '/ayarlar', '/kart/k1', '/kart/k2', '/kart/k4', '/kart/k5', '/kart/g1', '/kart/b1', '/olmayan',
+const DOLU = ['/', '/baliklar', '/baliklar/lepistes', '/bitkiler', '/gunluk', '/duyurular', '/guncellemeler', '/guncellemeler/1.0.0', '/ayarlar', '/kart/k1', '/kart/k2', '/kart/k4', '/kart/k5', '/kart/g1', '/kart/b1', '/olmayan',
   '/yonetim', '/yonetim/liste/kartlar', '/yonetim/turler', '/yonetim/ana-sayfa', '/yonetim/kullanicilar', '/yonetim/cop', '/yonetim/yedek',
   '/yonetim/duzenle/kart/k2', '/yonetim/duzenle/kart/k4', '/yonetim/duzenle/gunluk/n1', '/yonetim/ekle/grup', '/yonetim/ekle/bitki', '/yonetim/ekle/duyuru']
 const BOS = ['/', '/baliklar', '/bitkiler', '/gunluk', '/duyurular', '/yonetim/ekle/kart']
@@ -55,7 +53,7 @@ async function olc(s) {
       scrollTo(0, kok.scrollHeight)
       const k = (e) => e?.getBoundingClientRect()
       const ust = (a, b) => a && b && a.width && b.width && a.left < b.right && b.left < a.right && a.top < b.bottom - 1 && b.top < a.bottom - 1
-      for (const c of ['.alt-menu', '.ekle-dugmesi', '.form-altlik']) for (const son of document.querySelectorAll('.alt-bilgi p')) if (ust(k(son), k(document.querySelector(c)))) r.push(`alt bilgi ${c} altında`)
+      for (const c of ['.alt-menu', '.ekle-dugmesi', '.form-altlik']) for (const son of document.querySelectorAll('.alt-bilgi > *')) if (ust(k(son), k(document.querySelector(c)))) r.push(`alt bilgi ${c} altında`)
       const cubuk = document.querySelector('.form-altlik')
       if (cubuk && k(cubuk).top < k(cubuk.previousElementSibling).bottom) r.push('çubuk son alanı kapatıyor')
       scrollTo(0, 0)
@@ -92,8 +90,8 @@ async function olc(s) {
   })
 }
 
-async function gez(en, boy, tema, dolu) {
-  const s = await ac({ en, boy, tema, reducedMotion: 'reduce' })
+async function gez(en, boy, dolu) {
+  const s = await ac({ en, boy, reducedMotion: 'reduce' })
   const yollar = dolu ? DOLU : BOS
   await s.goto(KOK + '/')
   await s.locator('main').waitFor()
@@ -101,7 +99,7 @@ async function gez(en, boy, tema, dolu) {
   for (const yol of yollar) {
     await s.goto(KOK + yol)
     await s.waitForTimeout(120)
-    const ad = `${en}-${tema}-${dolu ? 'dolu' : 'bos'}${yol.replaceAll('/', '_')}`
+    const ad = `${en}-${dolu ? 'dolu' : 'bos'}${yol.replaceAll('/', '_')}`
     try { (await olc(s)).forEach((x) => hatalar.push(`${ad}: ${x}`)) } catch (h) { hatalar.push(`${ad}: ${h.message.slice(0, 120)}`) }
     await s.screenshot({ path: join(cikti, `${ad}.png`), fullPage: !yol.startsWith('/kart') })
   }
@@ -109,8 +107,8 @@ async function gez(en, boy, tema, dolu) {
 }
 
 /** Metin renkleri, sayfa parıltısının en güçlü noktasında da okunmalı. */
-async function temaKontrasti(tema) {
-  const s = await ac({ tema })
+async function renkKontrasti() {
+  const s = await ac()
   await s.goto(KOK + '/')
   await s.locator('main').waitFor()
   const l = await s.evaluate(() => {
@@ -124,15 +122,12 @@ async function temaKontrasti(tema) {
       return [`${y} / ${t}`, (a + 0.05) / (b + 0.05)]
     }))
   })
-  l.filter((x) => x[1] < 4.5).forEach((x) => hatalar.push(`${tema} parıltı üstünde kontrast ${x[0]} ${x[1].toFixed(2)}`))
+  l.filter((x) => x[1] < 4.5).forEach((x) => hatalar.push(`parıltı üstünde kontrast ${x[0]} ${x[1].toFixed(2)}`))
   await s.context().close()
 }
 
-const isler = TEMALAR.map(temaKontrasti)
-for (const tema of TEMALAR) {
-  for (const [g, y] of [[360, 740], [768, 1024], [1024, 768], [1440, 900]]) isler.push(gez(g, y, tema, true))
-  isler.push(gez(360, 740, tema, false), gez(1440, 900, tema, false))
-}
+const isler = [renkKontrasti(), gez(360, 740, false), gez(1440, 900, false)]
+for (const [g, y] of [[360, 740], [768, 1024], [1024, 768], [1440, 900]]) isler.push(gez(g, y, true))
 for (const x of await Promise.allSettled(isler)) if (x.status === 'rejected') hatalar.push(String(x.reason).slice(0, 300))
 await kapat()
 const tekil = [...new Set(hatalar)]

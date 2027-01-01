@@ -2,7 +2,8 @@ import {
   deleteUser, EmailAuthProvider, GoogleAuthProvider, linkWithCredential, onAuthStateChanged, reauthenticateWithCredential, reauthenticateWithPopup,
   sendPasswordResetEmail, signInWithEmailAndPassword, signInWithPopup, signOut, updatePassword, type User,
 } from 'firebase/auth'
-import { collection, deleteField, doc, onSnapshot, runTransaction, serverTimestamp, setDoc, updateDoc, type DocumentData, type Timestamp, type Transaction } from 'firebase/firestore'
+import { arrayUnion, collection, deleteField, doc, onSnapshot, runTransaction, serverTimestamp, setDoc, updateDoc, type DocumentData, type Timestamp, type Transaction } from 'firebase/firestore'
+import { simdi as suAn } from '../alan/saat'
 import { cevir, hataMetni, kimlik, vt } from '../firebase'
 import { epostaDuzelt, IZIN_YOK, type GirisKatmani, type Kisi, type OturumDurumu, type Rol } from './katman'
 
@@ -91,7 +92,7 @@ export class FirebaseGiris implements GirisKatmani {
 
     /** Saatte en fazla bir kez; saati sunucu yazar. Üyelik yalnızca ilk girişte başlar. Kurallar da bunları denetler. */
     const girisiYaz = () => {
-      const simdi = Date.now()
+      const simdi = suAn()
       if (bitti || document.visibilityState !== 'visible' || simdi - yazildi < SAAT) return
       if (sonGiris && simdi - Date.parse(sonGiris) < SAAT + 6e4) return
       yazildi = simdi
@@ -107,7 +108,7 @@ export class FirebaseGiris implements GirisKatmani {
           if (s.metadata.fromCache) return baglantiYok()
           // Belge yoksa yalnızca ana admin buraya gelebilir; kurallar başkasının kayıt açmasını reddeder.
           if (yazildi) return
-          yazildi = Date.now()
+          yazildi = suAn()
           setDoc(belge, { eposta: belge.id, rol: 'admin', ana: true, ad, uyelik: serverTimestamp(), sonGiris: serverTimestamp() }).catch(bozuldu)
           return
         }
@@ -115,7 +116,7 @@ export class FirebaseGiris implements GirisKatmani {
         if (s.metadata.hasPendingWrites) return
         const k = kisi(s.data())
         sonGiris = k.sonGiris
-        haber({ tur: 'iceride', kullanici: { id: u.uid, rol: k.rol, ad: k.ad ?? (ad || undefined), eposta: k.eposta, uyelik: k.uyelik, renk: k.renk } })
+        haber({ tur: 'iceride', kullanici: { id: u.uid, rol: k.rol, ad: k.ad ?? (ad || undefined), eposta: k.eposta, uyelik: k.uyelik, renk: k.renk, okunanDuyurular: s.data().okunanDuyurular, gorulenSurum: s.data().gorulenSurum } })
         girisiYaz()
       },
       bozuldu,
@@ -185,6 +186,10 @@ export class FirebaseGiris implements GirisKatmani {
   }
 
   cikis = () => signOut(kimlik)
+
+  async okunduYaz(duyurular: string[], surum?: string) {
+    await updateDoc(kisiBelgesi(kimlik.currentUser!.email!.toLowerCase()), { ...(duyurular.length && { okunanDuyurular: arrayUnion(...duyurular) }), ...(surum && { gorulenSurum: surum }) })
+  }
 
   kisileriDinle(haber: (l: Kisi[]) => void, hata: (h: unknown) => void) {
     return onSnapshot(collection(vt, 'izinliler'), (s) => {

@@ -1,14 +1,22 @@
 import { useEffect, useState } from 'react'
 import { tahminYaz } from '../alan/kurallar'
+import { saatDegisince, simdi as suAn } from '../alan/saat'
 import { anOnceYaz, belirsiz, gunOnceYaz, tarihSaatYaz, tarihYaz, type EsnekTarih } from '../alan/tarih'
 
-/** Açık sayfada sürelerin ilerlemesini sağlar: ilk dakikada saniyede bir, sonra yarım dakikada bir. */
+/** Açık sayfada sürelerin ilerlemesini sağlar: ilk dakikada saniyede bir, sonra yarım dakikada bir. Sekmeye dönünce hemen yenilenir. */
 export function useSimdi(an?: string) {
-  const [simdi, setSimdi] = useState(Date.now)
+  const [simdi, setSimdi] = useState(suAn)
   const taze = !!an && simdi - Date.parse(an) < 60_000
   useEffect(() => {
-    const z = setInterval(() => setSimdi(Date.now()), taze ? 1000 : 30_000)
-    return () => clearInterval(z)
+    const yenile = () => setSimdi(suAn())
+    const z = setInterval(yenile, taze ? 1000 : 30_000)
+    const birak = saatDegisince(yenile)
+    document.addEventListener('visibilitychange', yenile)
+    return () => {
+      clearInterval(z)
+      birak()
+      document.removeEventListener('visibilitychange', yenile)
+    }
   }, [taze])
   return simdi
 }

@@ -132,13 +132,9 @@ describe('Firestore deposu', () => {
     sunucu.izin = () => true
     expect((await d.oku()).kartlar).toEqual([])
   })
-  it('temizlenince cihazda kopya kalmaz, görülen duyurular sunucuya yazılmaz', async () => {
+  it('temizlenince cihazda kopya kalmaz', async () => {
     const d = ac()
     await d.oku()
-    sunucu.yazma = []
-    await d.uygula([{ tablo: 'gorulenler', koy: { ...yeniKayit(), id: 'u', duyuruIds: ['x'] } }])
-    expect(sunucu.yazma).toEqual([])
-    expect((await d.oku()).gorulenler[0].duyuruIds).toEqual(['x'])
     await d.temizle()
     expect(await new Onbellek(`onbellek-${n}-a`).tabloOku('turler')).toBeUndefined()
   })
@@ -181,6 +177,19 @@ describe('giriş', () => {
     const o = await gir('uye@ornek.test')
     expect(sunucu.yazma).toEqual([yol])
     expect(sunucu.belgeler.get(yol)).toMatchObject({ rol: 'uye', ad: 'Ad Soyad' })
+    o.birak()
+  })
+  it('okundu bilgisi yalnızca kişinin kendi kaydına eklenir ve hemen geri gelir', async () => {
+    const yol = 'izinliler/uye@ornek.test'
+    const ilk = { eposta: 'uye@ornek.test', rol: 'uye', uyelik: saatOnce(99), sonGiris: saatOnce(0), okunanDuyurular: ['a'] }
+    sunucu.belgeler.set(yol, ilk)
+    const o = await gir('Uye@ornek.test')
+    const g = new FirebaseGiris(async () => {})
+    await g.okunduYaz(['a', 'b'], '1.2.0')
+    await g.okunduYaz(['c'])
+    expect(sunucu.yazma).toEqual([yol, yol])
+    expect(sunucu.belgeler.get(yol)).toEqual({ ...ilk, okunanDuyurular: ['a', 'b', 'c'], gorulenSurum: '1.2.0' })
+    expect(o.son()).toMatchObject({ kullanici: { rol: 'uye', okunanDuyurular: ['a', 'b', 'c'], gorulenSurum: '1.2.0' } })
     o.birak()
   })
   it('üyelik ilk girişte sunucu saatiyle başlar, sonra değişmez', async () => {

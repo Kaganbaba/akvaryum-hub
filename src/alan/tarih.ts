@@ -1,3 +1,5 @@
+import { simdi as suAn } from './saat'
+
 /** Yalnızca yıl, yıl ve ay ya da tam tarih olabilir. */
 export interface EsnekTarih {
   yil: number
@@ -28,7 +30,7 @@ function parcala(d: Date) {
   return { tarih: { yil: +p.year, ay: +p.month, gun: +p.day }, saat: `${p.hour}:${p.minute}` }
 }
 
-export const bugun = (): EsnekTarih => parcala(new Date()).tarih
+export const bugun = (): EsnekTarih => parcala(new Date(suAn())).tarih
 
 const iki = (n = 0) => String(n).padStart(2, '0')
 
@@ -51,6 +53,14 @@ export function denBeri(iso: string) {
     : ['den', 'dan', 'den', 'dan', 'tan', 'den', 'tan', 'ten', 'den', 'dan'][(t.yil / 10) % 10]
   return `${tarihYaz(t)}'${ek} beri`
 }
+
+/** Gün başlığı: "Bugün", "Dün", "22 Kasım 2026". */
+export function gunBasligi(iso: string, simdi = bugun()) {
+  const t = isodan(iso)
+  const gun = gunFarki(t, simdi)
+  return gun === 0 ? 'Bugün' : gun === 1 ? 'Dün' : uzunTarih(t)
+}
+export const uzunTarih = (t: EsnekTarih) => `${t.gun} ${AYLAR[t.ay! - 1]} ${t.yil}`
 
 export const ayAdi = (ay: number) => AYLAR[ay - 1]
 
@@ -88,10 +98,11 @@ export function gunOnceYaz(t: EsnekTarih, simdi = bugun()) {
   return gun === 0 ? 'Bugün' : gun === 1 ? 'Dün' : `${aralikYaz(t, simdi)} önce`
 }
 
-/** Saati bilinen an: "5 saniye önce", "30 dakika önce", "1 saat önce", sonra günler. */
-export function anOnceYaz(iso: string, simdi = Date.now()) {
+/** Saati bilinen an: "Az önce", "25 saniye önce", "30 dakika önce", "1 saat önce", sonra günler. */
+export function anOnceYaz(iso: string, simdi = suAn()) {
   const an = Date.parse(iso)
-  const sn = Math.max(1, Math.floor((simdi - an) / 1000))
+  const sn = Math.floor((simdi - an) / 1000)
+  if (sn < 10) return 'Az önce'
   if (sn < 60) return `${sn} saniye önce`
   if (sn < 3600) return `${Math.floor(sn / 60)} dakika önce`
   if (sn < 86400) return `${Math.floor(sn / 3600)} saat önce`

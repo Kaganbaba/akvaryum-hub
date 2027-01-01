@@ -2,12 +2,13 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 import { useLocation } from 'react-router'
 import { ayrilisMetni, kartAdi, saglikKayitlari } from '../alan/kurallar'
 import { bugun } from '../alan/tarih'
-import type { Duyuru, Kart, Kayit, SaglikKaydi, Tablolar, Vefat } from '../alan/tipler'
+import type { Duyuru, FotoRef, Kart, Kayit, SaglikKaydi, Tablolar, Vefat } from '../alan/tipler'
 import type { FormluTablo } from '../alan/ogeler'
 import { useVeri } from '../veri/Baglam'
 import { useCalistir } from './Bildirim'
 import { Alan, Kutucuk, MetinGir, TarihGir } from './form'
 import { kartIdBul, kartKapat } from './gecis'
+import { KarsilamaPenceresi } from './Karsilama'
 import { Pencere } from './Pencere'
 import { SebepGir } from './Saglik'
 
@@ -40,14 +41,36 @@ export function EylemSaglayici({ children }: { children: ReactNode }) {
 
 export type DuyuruMetni = Pick<Duyuru, 'baslik' | 'metin'>
 
+/** Duyuru, herkesin karşısına girişte bir kez pencere olarak çıksın mı? */
+export function GiristeGoster({ deger, degis, duyuru }: { deger?: boolean; degis: (d: boolean) => void; duyuru: DuyuruMetni & Pick<Duyuru, 'kapak' | 'kartId'> }) {
+  const [onizle, setOnizle] = useState(false)
+  return (
+    <div className="flex flex-wrap items-center gap-x-5">
+      <Kutucuk etiket="Girişte göster" deger={deger} degis={degis} />
+      {deger && <button type="button" className="min-h-11 font-semibold text-vurgu" disabled={!duyuru.baslik.trim()} onClick={() => setOnizle(true)}>Önizle</button>}
+      <p className="basis-full text-[0.95rem] text-yazi2">İşaretlersen siteye giren herkesin karşısına bir kez çıkar. İşaretlemezsen yalnızca Duyurular'da durur.</p>
+      {onizle && <KarsilamaPenceresi adimlar={[{ duyuru: { baslik: duyuru.baslik, metin: duyuru.metin, kapak: duyuru.kapak, kartId: duyuru.kartId } }]} kapat={() => setOnizle(false)} />}
+    </div>
+  )
+}
+
 /** Otomatik yazılan duyuru; yayınlanmadan önce düzenlenebilir. */
-export function DuyuruAlanlari({ deger, otomatik, degis }: { deger?: DuyuruMetni; otomatik: DuyuruMetni; degis: (d?: DuyuruMetni) => void }) {
+export function DuyuruAlanlari({ deger, otomatik, degis, giriste, giristeDegis, kapak, kartId }: {
+  deger?: DuyuruMetni
+  otomatik: DuyuruMetni
+  degis: (d?: DuyuruMetni) => void
+  giriste?: boolean
+  giristeDegis: (d?: boolean) => void
+  kapak?: FotoRef
+  kartId?: string
+}) {
   const d = deger ?? otomatik
   return (
     <div className="grid gap-4 rounded-2xl border border-cizgi p-4">
       <Alan etiket="Duyuru başlığı"><MetinGir deger={d.baslik} degis={(b) => degis({ ...d, baslik: b ?? '' })} /></Alan>
       <Alan etiket="Duyuru metni"><MetinGir uzun deger={d.metin} degis={(metin) => degis({ ...d, metin })} /></Alan>
       {deger && <button type="button" className="min-h-11 w-fit font-semibold text-vurgu" onClick={() => degis(undefined)}>Otomatik metne dön</button>}
+      <GiristeGoster deger={giriste} degis={(g) => giristeDegis(g || undefined)} duyuru={{ ...d, kapak, kartId }} />
     </div>
   )
 }
@@ -60,16 +83,18 @@ function SilPenceresi({ tablo, kayit, kapat, vefat }: Silinen & { kapat: () => v
   const konum = useLocation()
   const [duyuru, setDuyuru] = useState(false)
   const [metin, setMetin] = useState<DuyuruMetni>()
+  const [giriste, setGiriste] = useState<boolean>()
   const [gunluk, setGunluk] = useState(false)
   const canli = tablo === 'kartlar' || tablo === 'gruplar'
   const ad = canli ? kartAdi(kayit, v.turler) : tablo === 'bitkiler' ? kayit.ad : ''
+  const kapak = canli ? kayit.gorsel : undefined
   const otomatik = ayrilisMetni(ad)
 
   const sil = async () => {
     const tamam = await calistir(
       () =>
         i.sil(tablo, kayit.id, {
-          duyuru: duyuru ? { ...(metin ?? otomatik), kapak: canli ? kayit.gorsel : undefined } : undefined,
+          duyuru: duyuru ? { ...(metin ?? otomatik), giristeGoster: giriste, kapak } : undefined,
           gunluk: gunluk ? { tur: tablo === 'bitkiler' ? 'bitki' : 'not', tarih: bugun(), metin: `${ad} akvaryumdan ayrıldı.` } : undefined,
         }),
       'Çöp kutusuna taşındı.',
@@ -95,7 +120,7 @@ function SilPenceresi({ tablo, kayit, kapat, vefat }: Silinen & { kapat: () => v
         {(canli || tablo === 'bitkiler') && (
           <div>
             <Kutucuk etiket="Duyuru yayınla" deger={duyuru} degis={setDuyuru} />
-            {duyuru && <DuyuruAlanlari deger={metin} otomatik={otomatik} degis={setMetin} />}
+            {duyuru && <DuyuruAlanlari deger={metin} otomatik={otomatik} degis={setMetin} giriste={giriste} giristeDegis={setGiriste} kapak={kapak} />}
             <Kutucuk etiket="Günlüğe ekle" deger={gunluk} degis={setGunluk} />
           </div>
         )}

@@ -142,7 +142,6 @@ function Buyuk({ fotolar, sira: ilk, kapat }: { fotolar: BuyukFoto[]; sira: numb
       tabIndex={-1}
       aria-label={foto.alt}
       className="buyutme"
-      data-tema="koyu"
       onCancel={(e) => {
         e.preventDefault()
         kapat()

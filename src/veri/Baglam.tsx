@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { degisiklikleriUygula, etkinVeri } from '../alan/kurallar'
+import { saatiDenetle, saatiIzle, simdi } from '../alan/saat'
 import { yeniKayit, type Degisiklik, type FotoRef, type Veri } from '../alan/tipler'
 import { depo } from '../baglanti'
 import { useOturum } from '../giris/Oturum'
@@ -16,14 +17,14 @@ interface VeriBaglami {
   ham: Veri
   i: Islemler
   depo: Depo
-  fotoEkle(dosya: Blob, kirpma?: Kirpma, zemin?: string): Promise<FotoRef>
+  fotoEkle(dosya: Blob, kirpma?: Kirpma): Promise<FotoRef>
   yenile(): Promise<void>
 }
 const Baglam = createContext<VeriBaglami | null>(null)
 export const useVeri = () => useContext(Baglam)!
 
 export function VeriSaglayici({ children }: { children: ReactNode }) {
-  const { admin } = useOturum()
+  const { admin, okundu } = useOturum()
   const [ham, setHam] = useState<Veri | null>(null)
   const [hata, setHata] = useState<string>()
   const son = useRef<Veri>(null!)
@@ -35,27 +36,30 @@ export function VeriSaglayici({ children }: { children: ReactNode }) {
     }
     const yazildi = (d: Degisiklik[]) => koy(degisiklikleriUygula(son.current, d))
     return {
-      i: islemlerOlustur({ depo, oku: () => son.current, yazildi, taslakFotolari }),
+      i: islemlerOlustur({ depo, oku: () => son.current, yazildi, taslakFotolari, duyuruldu: (id) => okundu([id]) }),
       yenile: async () => koy(await depo.oku()),
-      async fotoEkle(dosya: Blob, kirpma?: Kirpma, zemin?: string): Promise<FotoRef> {
-        const f = await fotoIsle(dosya, kirpma, zemin)
+      async fotoEkle(dosya: Blob, kirpma?: Kirpma): Promise<FotoRef> {
+        const f = await fotoIsle(dosya, kirpma)
         const bilgi = { ...yeniKayit(), genislik: f.genislik, yukseklik: f.yukseklik, boyut: f.buyuk.size + f.kucuk.size }
         await depo.fotoKoy(bilgi, f.buyuk, f.kucuk)
         yazildi([{ tablo: 'fotolar', koy: bilgi }])
         return { fotoId: bilgi.id, tarih: f.cekim }
       },
     }
-  }, [])
+  }, [okundu])
+
+  useEffect(saatiIzle, [])
 
   useEffect(() => {
     let kapandi = false
-    araclar
-      .yenile()
+    // Süreler ve silinme günleri ilk çizimden itibaren sunucu saatine göredir.
+    saatiDenetle()
+      .then(araclar.yenile)
       .then(async () => {
         if (!admin || kapandi) return
         await araclar.i.copuBosalt()
         // Başka cihazda yarım duran bir formun fotoğrafı hemen silinmesin diye bir hafta beklenir.
-        const hafta = new Date(Date.now() - 7 * 864e5).toISOString()
+        const hafta = new Date(simdi() - 7 * 864e5).toISOString()
         await araclar.i.fotolariTemizle(son.current.fotolar.filter((f) => f.olusturma < hafta).map((f) => f.id))
       })
       .catch((h) => {

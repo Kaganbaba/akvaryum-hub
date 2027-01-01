@@ -1,0 +1,39 @@
+/**
+ * Sitenin yenilikleri, en yeni en üstte. Her yayında buraya bir kayıt eklenir:
+ * büyük yenilikte 2.0.0, yeni özellikte 1.1.0, küçük düzeltmede 1.0.1.
+ * Depo herkese açıktır: isim, e-posta ya da güvenlik ayrıntısı yazılmaz.
+ */
+export interface Guncelleme {
+  surum: string
+  baslik: string
+  /** Yayınlandığı an. */
+  an: string
+  ozet: string
+  yeni?: string[]
+  iyilestirme?: string[]
+  duzeltme?: string[]
+}
+
+export const GUNCELLEMELER: Guncelleme[] = [
+  {
+    surum: '1.1.0',
+    baslik: 'Yenilikler artık karşına çıkıyor',
+    an: '2027-01-01T18:10:58Z',
+    ozet: 'Kaçırdığın duyuruları ve yenilikleri siteye girince görürsün.',
+    yeni: [
+      'Önemli duyurular ve yenilikler girişte bir kez karşına çıkıyor.',
+      'Okumadığın duyuruların sayısı menüde kırmızı görünüyor.',
+      'Sitedeki yenilikler Güncellemeler sayfasında toplandı.',
+      'Bir balığın birden fazla eşi görünebiliyor.',
+    ],
+    iyilestirme: ['Site artık herkeste koyu renkte açılıyor.', 'Duyurular günlere göre ayrılıyor.'],
+    duzeltme: ['Duyuruların ne kadar önce yayınlandığı artık doğru görünüyor.'],
+  },
+  {
+    surum: '1.0.0',
+    baslik: 'Sitemiz kuruldu',
+    an: '2027-01-01T17:20:20Z',
+    ozet: 'Akvaryumumuzun artık bir sitesi var.',
+    yeni: ['Balıklar, bitkiler, günlük ve duyurular tek bir yerde.'],
+  },
+]

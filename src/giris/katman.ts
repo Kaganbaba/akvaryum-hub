@@ -1,12 +1,12 @@
+import type { Okunma } from '../alan/okunma'
+
 export type Rol = 'admin' | 'uye'
 
-export interface Kullanici {
+export interface Kullanici extends Okunma {
   id: string
   rol: Rol
   ad?: string
   eposta: string
-  /** Siteye ilk girdiği an; sunucu bir kez yazar. */
-  uyelik?: string
   /** Profil renginin sırası; eklenirken seçilir ve değişmez. */
   renk?: number
 }
@@ -42,6 +42,8 @@ export interface GirisKatmani {
   sifreEkle(yeni: string): Promise<void>
   sifreDegistir(eski: string, yeni: string): Promise<void>
   cikis(): Promise<void>
+  /** Gördüğü duyuruları ve güncellemeyi kişinin kendi kaydına ekler. */
+  okunduYaz(duyurular: string[], surum?: string): Promise<void>
   kisileriDinle(haber: (l: Kisi[]) => void, hata: (h: unknown) => void): () => void
   kisiEkle(eposta: string, renk: number): Promise<void>
   kisiCikar(eposta: string): Promise<void>

@@ -6,16 +6,18 @@
     <meta name="robots" content="noindex, nofollow, noarchive, noimageindex" />
     <meta name="referrer" content="no-referrer" />
     <meta name="theme-color" content="#07090c" />
+    <meta name="color-scheme" content="dark" />
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
     <title>%SITE_ADI%</title>
-    <script>
-      // Tema, ilk çizimden önce uygulanır; yoksa sayfa açılırken beyaz parlar.
-      try {
-        var t = localStorage.getItem('akvaryum.tema')
-      } catch (e) {}
-      if (t !== 'koyu' && t !== 'acik') t = matchMedia('(prefers-color-scheme: light)').matches ? 'acik' : 'koyu'
-      document.documentElement.dataset.tema = t
-    </script>
+    <style>
+      /* İlk çizimden itibaren koyu; stil dosyası gelene kadar sayfa beyaz parlamaz. */
+      @layer base {
+        html {
+          background: #07090c;
+          color-scheme: dark;
+        }
+      }
+    </style>
   </head>
   <body>
     <div id="kok"></div>

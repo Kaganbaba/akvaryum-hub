@@ -187,8 +187,6 @@ interface FotoAyari {
   /** 4:3 olmayan fotoğrafta kırpma penceresi açılır. */
   oran43?: boolean
   yapayZeka?: boolean
-  /** Saydam ve boş yerler siyah değil beyaz kalır. */
-  acikZemin?: boolean
   /** Fotoğrafın çekim tarihi alanı gösterilsin mi. */
   tarihli?: boolean
 }
@@ -199,7 +197,7 @@ function FotoSatiri({ foto, degis, ayar, sira }: { foto: FotoRef; degis: (f: Fot
   const [kirp, setKirp] = useState<Blob>()
   return (
     <div className="grid gap-4 sm:grid-cols-[13rem_1fr]">
-      <div className={`foto-kutu ${ayar.acikZemin ? 'bg-white!' : ''}`}><Foto id={foto.fotoId} alt="Seçilen fotoğraf" /></div>
+      <div className="foto-kutu"><Foto id={foto.fotoId} alt="Seçilen fotoğraf" /></div>
       <div className="grid content-start gap-3">
         <div className="flex flex-wrap gap-2">
           {sira}
@@ -212,11 +210,10 @@ function FotoSatiri({ foto, degis, ayar, sira }: { foto: FotoRef; degis: (f: Fot
       {kirp && (
         <Kirpici
           dosya={kirp}
-          acik={ayar.acikZemin}
           kapat={() => setKirp(undefined)}
           tamam={(k) => {
             setKirp(undefined)
-            void calistir(async () => degis({ ...foto, fotoId: (await fotoEkle(kirp, k, ayar.acikZemin ? '#fff' : undefined)).fotoId }))
+            void calistir(async () => degis({ ...foto, fotoId: (await fotoEkle(kirp, k)).fotoId }))
           }}
         />
       )}
@@ -231,7 +228,7 @@ export function FotoGir({ deger, degis, ...ayar }: Girdi<FotoRef> & FotoAyari) {
   const [kirp, setKirp] = useState<File>()
   const ekle = async (d: File, k?: Kirpma) => {
     setMesgul(true)
-    await calistir(async () => degis(await fotoEkle(d, k, ayar.acikZemin ? '#fff' : undefined)))
+    await calistir(async () => degis(await fotoEkle(d, k)))
     setMesgul(false)
   }
   const sec = async ([d]: File[]) => {
@@ -246,7 +243,7 @@ export function FotoGir({ deger, degis, ...ayar }: Girdi<FotoRef> & FotoAyari) {
   return (
     <>
       {deger && !mesgul ? <FotoSatiri foto={deger} degis={degis} ayar={ayar} /> : <FotoSec sec={sec} mesgul={mesgul} />}
-      {kirp && <Kirpici dosya={kirp} acik={ayar.acikZemin} kapat={() => setKirp(undefined)} tamam={(k) => { setKirp(undefined); void ekle(kirp, k) }} />}
+      {kirp && <Kirpici dosya={kirp} kapat={() => setKirp(undefined)} tamam={(k) => { setKirp(undefined); void ekle(kirp, k) }} />}
     </>
   )
 }

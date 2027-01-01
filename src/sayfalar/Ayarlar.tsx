@@ -1,4 +1,4 @@
-import { KeyRound, LogOut, Monitor, Moon, Sun } from 'lucide-react'
+import { KeyRound, LogOut } from 'lucide-react'
 import { useState } from 'react'
 import { goster } from '../alan/kurallar'
 import { denBeri } from '../alan/tarih'
@@ -8,14 +8,6 @@ import { KisiResmi } from '../bilesenler/Kisiler'
 import { Pencere } from '../bilesenler/Pencere'
 import { EN_KISA_SIFRE } from '../giris/katman'
 import { useOturum } from '../giris/Oturum'
-import { temaSec, useTema, type TemaSecimi } from '../tasarim/tema'
-
-const SECENEKLER: { id: TemaSecimi; ad: string; Simge: typeof Sun }[] = [
-  { id: 'koyu', ad: 'Koyu', Simge: Moon },
-  { id: 'acik', ad: 'Açık', Simge: Sun },
-  { id: 'cihaz', ad: 'Cihaza göre', Simge: Monitor },
-]
-
 
 const SifreAlani = ({ etiket, ad, yeni }: { etiket: string; ad: string; yeni?: boolean }) => (
   <label className="grid gap-2">
@@ -73,7 +65,6 @@ function Sifre({ eposta }: { eposta: string }) {
 }
 
 export function Ayarlar() {
-  const tema = useTema()
   const { kullanici: k, cikis } = useOturum()
   const profil = { 'Ad soyad': k.ad, 'E-posta': k.eposta, Üyelik: k.uyelik && `${denBeri(k.uyelik)} üye` }
   return (
@@ -92,20 +83,6 @@ export function Ayarlar() {
             </div>
           ))}
         </dl>
-      </section>
-      <section className="grid gap-x-10 gap-y-4 border-t border-cizgi py-8 md:grid-cols-[14rem_1fr]">
-        <h2 id="gorunum" className="text-2xl">Görünüm</h2>
-        <div role="radiogroup" aria-labelledby="gorunum" className="flex flex-wrap gap-3">
-          {SECENEKLER.map(({ id, ad, Simge }) => (
-            <label
-              key={id}
-              className="flex min-h-12 cursor-pointer items-center gap-2.5 rounded-xl border border-cizgi px-4 transition-colors duration-250 hover:border-vurgu has-checked:bg-vurgu/10 has-checked:border-vurgu has-checked:font-semibold has-focus-visible:outline-2 has-focus-visible:outline-offset-3 has-focus-visible:outline-vurgu"
-            >
-              <input type="radio" name="tema" className="sr-only" checked={tema === id} onChange={() => temaSec(id)} />
-              <Simge size={19} strokeWidth={1.75} /> {ad}
-            </label>
-          ))}
-        </div>
       </section>
       <section className="grid gap-x-10 gap-y-4 border-t border-cizgi py-8 md:grid-cols-[14rem_1fr]">
         <h2 className="text-2xl">Giriş</h2>
