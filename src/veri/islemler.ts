@@ -1,5 +1,5 @@
 import {
-  copKalanGun, ebeveynAlani, esAdListesi, esIdleri, esleriDuzenle, kaliciSilme, kartAdi, kartHatalari, kartHazirla, kayittakiFotolar, kullanilanFotolar, olumMetni, saglikKayitlari, yavrulariDuzenle,
+  copKalanGun, ebeveynAlani, etiketSecimi, esAdListesi, esIdleri, esleriDuzenle, kaliciSilme, kartAdi, kartHatalari, kartHazirla, kayittakiFotolar, kullanilanFotolar, olumMetni, saglikKayitlari, yavrulariDuzenle,
 } from '../alan/kurallar'
 import { simdiIso as simdi } from '../alan/saat'
 import { bugun } from '../alan/tarih'
@@ -53,7 +53,7 @@ export function islemlerOlustur({ depo, oku, yazildi, taslakFotolari, duyuruldu 
     const eski = (oku()[tablo] as Kayit[]).find((k) => k.id === kayit.id)
     // Form bir süre açık kalmış olabilir: kaydın zamanı yazıldığı andır. Düzenlemede ilk zamanı değişmez.
     const an = simdi()
-    await yaz([{ tablo, koy: { ...kayit, olusturma: eski?.olusturma ?? an, guncelleme: an } } as Degisiklik, ...yayinlar(yayin)])
+    await yaz([{ tablo, koy: { ...kayit, olusturma: eski ? eski.olusturma : an, guncelleme: an } } as Degisiklik, ...yayinlar(yayin)])
     if (eski) await fotolariTemizle(kayittakiFotolar(eski))
   }
 
@@ -67,7 +67,10 @@ export function islemlerOlustur({ depo, oku, yazildi, taslakFotolari, duyuruldu 
     const v = oku()
     const eski = v.kartlar.find((k) => k.id === kart.id)
     const an = simdi()
-    const yeni = { ...kartHazirla(kart), olusturma: eski?.olusturma ?? an, guncelleme: an }
+    const secim = etiketSecimi(kart)
+    // "Göster"in 7 günü kaydedildiği an başlar.
+    const yeniEtiketi = secim && (secim === 'goster' ? { secim, an: kart.yeniEtiketi?.an ?? an } : { secim })
+    const yeni = { ...kartHazirla(kart), yeniEtiketi, olusturma: eski ? eski.olusturma : an, guncelleme: an }
     const digerleri = new Map(esleriDuzenle(v.kartlar, yeni).map((k) => [k.id, k]))
     if (yavrular) {
       const guncel = v.kartlar.map((k) => (k.id === yeni.id ? yeni : (digerleri.get(k.id) ?? k)))

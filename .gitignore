@@ -25,6 +25,7 @@ fotograflar/
 *.avif
 *.gif
 !src/varlik/*.webp
+!public/simge/*.png
 *.mp4
 *.mov
 *.db

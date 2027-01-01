@@ -41,7 +41,8 @@ Siteyi üye gözüyle görmek için **Profil simgesi > Üye görünümü**.
 - **Sağlık:** Kartta **Sağlık kaydı ekle**'ye bas. İyileşme tarihini girince balık yeniden "Sağlıklı" görünür.
 - **Aile:** Kartı olmayan balığın yalnızca adını yazabilirsin. Sonra adına basıp **Kart oluştur** ile kartını açarsın. Birden fazla eş eklenebilir; bağlantı iki kartta birden kurulur, birini çıkarınca yalnızca o bağlantı kalkar.
 - **Fotoğraf geçmişi** kartın altından açılır; fotoğraf, tarih ve açıklama oradan da eklenir.
-- "Yeni" etiketi ilk 7 gün görünür, sonra kendiliğinden kalkar. Günü belli olmayan tarihte çıkmaz.
+- "Yeni" etiketi ilk 7 gün görünür: alınanda geliş gününden, doğanda doğum gününden sayılır. Günü belli olmayan tarihte çıkmaz. Kart formundaki **Yeni etiketi** ile elle de gösterilir ya da gizlenir; **Göster** 7 gün sonra kendiliğinden Otomatik'e döner.
+- Kartın en altındaki eklenme ve son düzenleme satırını yalnızca ana admin görür. **Yönetim > Kartlar** listesi de ona göre sıralanır.
 - Silinenler **Yönetim > Çöp kutusu**'nda 30 gün durur.
 - Kapak görseli **Yönetim > Ana Sayfa**'dan değişir. En alttaki ad ve kuruluş tarihi de aynı sayfadaki **Alt bilgi** bölümündedir.
 - Sitenin adı `src/ayarlar/site.ts` dosyasındadır. El yazısı hâli bu ada özel çizildi (`src/varlik/elYazisi.ts`, yazı tipi Birthstone, SIL Open Font License); ad değişirse yenisi çizilene kadar düz yazıyla görünür.
@@ -51,6 +52,15 @@ Siteyi üye gözüyle görmek için **Profil simgesi > Üye görünümü**.
 - Okunmamış duyuruların sayısı menüde kırmızı görünür, Duyurular açılınca kalkar. Okundu bilgisi kişinin hesabında durur, bütün cihazlarında geçerlidir.
 - **Girişte göster** işaretli duyuru, siteye giren herkesin karşısına bir kez çıkar. İşaretlemezsen yalnızca Duyurular'da durur. Kendi yayınladığın duyuru sana çıkmaz; nasıl görüneceğine **Önizle** ile bak.
 - Sitenin yenilikleri **Profil simgesi > Güncellemeler** sayfasındadır, en alttaki sürüm numarası da oraya götürür. Notlar `src/ayarlar/guncellemeler.ts` dosyasında durur.
+
+## Uygulama olarak yüklemek
+
+- **Android ve bilgisayar (Chrome, Edge):** Profil simgesi > **Uygulamayı yükle**.
+- **iPhone:** Siteyi Safari'de aç, **Paylaş > Ana Ekrana Ekle**. Profil menüsündeki **Uygulamayı yükle** adımları resimle gösterir.
+- iPhone'daki uygulama Safari'den ayrı sayılır, ilk açılışta yeniden giriş ister. Google penceresi orada takılırsa e-posta ve şifreyle gir; şifre Safari'de **Ayarlar > Şifre ekle** ile eklenir.
+- Yeni sürüm çıkınca en üstte **Yeni sürüm hazır · Yenile** yazar. Basmadıkça sayfa yenilenmez.
+- Cihazda sitenin kendi dosyaları uygulama için saklanır. Kayıtların kopyası çıkış yapınca ya da izin kalkınca silinir.
+- Simgeler `node araclar/simge-ciz.mjs` ile yeniden çizilir.
 
 ## Yedek ve ücretsiz sınırlar
 
@@ -75,7 +85,7 @@ node testler/canli-kural-denetimi.mjs       yayındaki kuralları yabancı göz�
 npm test                                    kurallar, giriş ve veri katmanı
 node testler/site-denetimi.mjs              siteyi uçtan uca dener
 node testler/gorunum-denetimi.mjs           taşma, kontrast ve dokunma alanları
-node testler/yayin-denetimi.mjs             yayın sürümünde özel bilgi kalmadığını doğrular
+node testler/yayin-denetimi.mjs             yayın sürümü: özel bilgi, çevrimdışı açılış, sürüm geçişi
 ```
 
 Bunlar sahte giriş ve sahte veriyle çalışır, gerçek kayıtlara dokunmaz. Yüklü bir Google Chrome ister.

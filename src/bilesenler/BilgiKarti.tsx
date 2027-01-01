@@ -3,7 +3,7 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { dosyaAdi, goster, olumKaydi, olumSebebi, tahminYaz, yasBilgisi } from '../alan/kurallar'
 import { duzenleYolu, ogeAdi, ogeGorseli, type Oge } from '../alan/ogeler'
-import { isodan, tarihYaz } from '../alan/tarih'
+import { isodan, tarihSaatYaz, tarihYaz } from '../alan/tarih'
 import { BITKI_DURUM, CINSIYET, EVRE, GELIS, HAT, HIZ, ISIK, KONUM, type FotoRef, type Kart, type SaglikKaydi } from '../alan/tipler'
 import { useOturum } from '../giris/Oturum'
 import { useVeri } from '../veri/Baglam'
@@ -22,7 +22,7 @@ import { useSimdi } from './Sure'
 
 export function BilgiKarti({ oge }: { oge: Oge }) {
   const { v, i } = useVeri()
-  const { admin } = useOturum()
+  const { admin, ana: anaAdmin } = useOturum()
   const eylem = useEylem()
   const calistir = useCalistir()
   const buyut = useBuyut()
@@ -172,11 +172,20 @@ export function BilgiKarti({ oge }: { oge: Oge }) {
               </Alanlar>
             </Bolum>
           )}
+          {anaAdmin && <KayitBilgisi {...oge.kayit} />}
         </div>
       </div>
     </dialog>
   )
 }
+
+/** Yalnızca ana admine: kartın ne zaman eklendiği ve son düzenlendiği. */
+const KayitBilgisi = ({ olusturma, guncelleme }: { olusturma?: string; guncelleme?: string }) => (
+  <p className="kayit-bilgisi">
+    Karta eklendi: {olusturma ? tarihSaatYaz(olusturma) : '-'}
+    {guncelleme && guncelleme !== olusturma && ` · Son düzenleme: ${tarihSaatYaz(guncelleme)}`}
+  </p>
+)
 
 function KartBilgileri({ kart, tur }: { kart: Kart; tur?: string }) {
   const { v } = useVeri()

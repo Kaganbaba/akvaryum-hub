@@ -137,7 +137,13 @@ service cloud.firestore {
         return tablo in ['turler', 'kartlar', 'gruplar', 'bitkiler', 'gunluk', 'duyurular', 'olaylar', 'ayarlar', 'fotolar'];
       }
       allow read: if icerik() && izinli();
-      allow create, update: if icerik() && admin() && request.resource.data.id == id;
+      allow create: if icerik() && admin() && request.resource.data.id == id;
+      allow update: if icerik() && admin() && request.resource.data.id == id && eklenmeAyni();
+      // Kartın eklenme anı sonradan değişmez.
+      function eklenmeAyni() {
+        return !(tablo in ['kartlar', 'gruplar', 'bitkiler'])
+          || request.resource.data.get('olusturma', '') == resource.data.get('olusturma', '');
+      }
       allow delete: if icerik() && admin();
     }
 

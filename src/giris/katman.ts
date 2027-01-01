@@ -7,12 +7,16 @@ export interface Kullanici extends Okunma {
   rol: Rol
   ad?: string
   eposta: string
+  /** Ana admin mi? Kart kayıt bilgisini yalnızca o görür. */
+  ana?: boolean
   /** Profil renginin sırası; eklenirken seçilir ve değişmez. */
   renk?: number
 }
 
 export type OturumDurumu =
   | { tur: 'bekle' }
+  /** Oturum açık ama sunucuya ulaşılamıyor; bağlantı gelince kendiliğinden sürer. */
+  | { tur: 'baglantisiz' }
   | { tur: 'disarida'; mesaj?: string }
   | { tur: 'iceride'; kullanici: Kullanici }
 

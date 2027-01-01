@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { giris } from '../baglanti'
-import { GirisEkrani } from './Ekranlar'
+import { useCevrimdisi } from '../bilesenler/Yukleme'
+import { BaglantiYok, GirisEkrani } from './Ekranlar'
 import type { Kullanici, OturumDurumu } from './katman'
 
 const GORUNUM = 'akvaryum.uye-gorunumu'
@@ -9,6 +10,8 @@ interface Oturum {
   kullanici: Kullanici
   /** Yönetim düğmeleri görünsün mü? Üye görünümünde admin için de false olur. */
   admin: boolean
+  /** Ana admin kendi görünümünde mi? Üye görünümünde false olur. */
+  ana: boolean
   /** Admin siteyi üye gözüyle mi görüyor? Yalnızca görünümdür, yetkiyi değiştirmez. */
   uyeGorunumu: boolean
   uyeGorunumuSec(acik: boolean): void
@@ -49,6 +52,8 @@ export function OturumSaglayici({ children }: { children: ReactNode }) {
     if (disarida) uyeGorunumuSec(false)
   }, [disarida])
 
+  const cevrimdisi = useCevrimdisi(durum.tur !== 'iceride')
+  if (durum.tur === 'baglantisiz' || cevrimdisi) return <BaglantiYok />
   if (durum.tur === 'bekle') return <div className="min-h-dvh" role="status" aria-label="Yükleniyor" />
   if (durum.tur === 'disarida') return <GirisEkrani key={durum.mesaj} mesaj={durum.mesaj} />
   if (!kullanici) return null
@@ -58,7 +63,7 @@ export function OturumSaglayici({ children }: { children: ReactNode }) {
     void giris.cikis()
   }
   return (
-    <Baglam value={{ kullanici, admin: gercekAdmin && !gorunum, uyeGorunumu: gercekAdmin && gorunum, uyeGorunumuSec, cikis, okundu }}>
+    <Baglam value={{ kullanici, admin: gercekAdmin && !gorunum, ana: !!kullanici.ana && !gorunum, uyeGorunumu: gercekAdmin && gorunum, uyeGorunumuSec, cikis, okundu }}>
       {children}
     </Baglam>
   )

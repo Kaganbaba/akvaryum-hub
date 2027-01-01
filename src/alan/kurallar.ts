@@ -188,10 +188,23 @@ export function kartHatalari(kartlar: Kart[], kart: Kart): string[] {
 
 const gelisTahmini = (k: Kart) => !!k.gelisTarihi && belirsiz(k.gelisTarihi)
 
+/** "4 aylık", "1 ay 3 günlük", "2 yaşında". Günü bilinmeyen tarihte gün sayılmaz. */
+function yasSifati(dogum: EsnekTarih, simdi: EsnekTarih) {
+  const gun = gunFarki(dogum, simdi)
+  if (gun < 0) return undefined
+  if (gun < 1) return '1 günden küçük'
+  const sure = aralikYaz(dogum, simdi)
+  const yazi = dogum.gun ? sure : sure.replace(/(ay) \d+ gün$/, '$1')
+  return yazi.endsWith('yıl') ? yazi.replace(/yıl$/, 'yaşında') : yazi.replace(/gün$/, 'günlük').replace(/ay$/, 'aylık')
+}
+
 /** Kapaktaki süre satırı. Yalnızca yaşayan balıkta; alınanda geliş tarihi girildiyse. */
 export function gelisYazisi(k: Kart, simdi = bugun()) {
   if (k.vefat) return undefined
-  if (k.gelis === 'dogum') return 'Akvaryumda doğdu'
+  if (k.gelis === 'dogum') {
+    const yas = k.gelisTarihi && yasSifati(k.gelisTarihi, simdi)
+    return yas ? tahminYaz(`Akvaryumda doğdu · ${yas}`, gelisTahmini(k)) : 'Akvaryumda doğdu'
+  }
   if (!k.gelisTarihi || gunFarki(k.gelisTarihi, simdi) < 0) return undefined
   return tahminYaz(`${gunOnceYaz(k.gelisTarihi, simdi)} geldi`, gelisTahmini(k))
 }
@@ -208,11 +221,20 @@ export function yasBilgisi(k: Kart, simdi = bugun()): { ad: string; deger: strin
 }
 
 const YENI_GUN = 7
-/** İlk 7 gün: alınanda geliş gününden, doğanda kartın eklenme anından itibaren. */
+const yediGunIcinde = (bas: string | undefined, an: number) => !!bas && an - Date.parse(bas) < YENI_GUN * 864e5
+
+/** Formda seçili görünen ve geçerli olan karar; süresi dolan "Göster" yeniden otomatiktir. */
+export const etiketSecimi = (k: Kart, an = suAn()) =>
+  k.yeniEtiketi?.secim === 'goster' && k.yeniEtiketi.an && !yediGunIcinde(k.yeniEtiketi.an, an) ? undefined : k.yeniEtiketi?.secim
+
+/** İlk 7 gün: alınanda geliş gününden, doğanda doğum gününden. Doğumu hiç bilinmeyen yavruda kartın eklenmesinden. */
 export function yeniMi(k: Kart, an = suAn()) {
   if (k.vefat) return false
-  if (k.gelis === 'dogum') return an - Date.parse(k.olusturma) < YENI_GUN * 864e5
-  if (!k.gelisTarihi || belirsiz(k.gelisTarihi)) return false
+  const secim = etiketSecimi(k, an)
+  if (secim) return secim === 'goster'
+  const dogum = k.gelis === 'dogum'
+  if (dogum && !k.gelisTarihi) return k.evre !== 'genc' && k.evre !== 'yetiskin' && yediGunIcinde(k.olusturma, an)
+  if (!k.gelisTarihi || (dogum ? !k.gelisTarihi.gun : belirsiz(k.gelisTarihi))) return false
   const gun = gunFarki(k.gelisTarihi, isodan(new Date(an).toISOString()))
   return gun >= 0 && gun < YENI_GUN
 }

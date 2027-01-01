@@ -920,6 +920,58 @@
   .kisi-resmi[data-renk='10'] { --kisi-ton: 0.5 0.08 190; } /* koyu turkuaz */
   .kisi-resmi[data-renk='11'] { --kisi-ton: 0.46 0.035 250; } /* arduvaz */
 
+  .kayit-bilgisi {
+    margin-top: 2.5rem;
+    color: #84909b;
+    font-size: 0.85rem;
+  }
+
+  /* Yeni sürüm haberi: en üstte kalır, sayfayı aşağı iter */
+  .surum-seridi {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    padding-top: env(safe-area-inset-top);
+    border-bottom: 1px solid var(--cizgi);
+    background: var(--yuzey-2);
+    color: var(--yazi);
+  }
+  html:has(.surum-seridi) .profil-menusu {
+    margin-top: 2.8rem;
+    max-height: calc(100dvh - 8rem);
+  }
+
+  /* Telefonda uygulama önerisi: alt menünün üstünde durur, diğer düğmeleri yukarı iter */
+  .yukleme-onerisi {
+    position: fixed;
+    inset-inline: 0.75rem;
+    bottom: calc(4.25rem + env(safe-area-inset-bottom));
+    z-index: 15;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    max-width: 28rem;
+    margin-inline: auto;
+    padding: 0.5rem 0.5rem 0.5rem 0.75rem;
+    border: 1px solid var(--kenar);
+    border-radius: 18px;
+    background: var(--yuzey-2);
+    box-shadow: 0 16px 40px -16px rgb(0 0 0 / 0.6);
+  }
+  html:has(dialog[open]) .yukleme-onerisi {
+    display: none;
+  }
+  html:has(.yukleme-onerisi) :is(.ekle-dugmesi, .gorunum-cubugu, .ekle-menusu) {
+    margin-bottom: 4.5rem;
+  }
+  html:has(.yukleme-onerisi) .alt-bilgi {
+    margin-bottom: 4.5rem;
+  }
+
   .gorunum-cubugu {
     position: fixed;
     left: 50%;

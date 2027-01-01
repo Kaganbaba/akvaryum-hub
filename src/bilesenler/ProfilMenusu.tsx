@@ -1,4 +1,4 @@
-import { ChevronDown, Eye, LogOut, Settings, SlidersHorizontal, Sparkles, UserPlus, Users } from 'lucide-react'
+import { ChevronDown, Download, Eye, LogOut, Settings, SlidersHorizontal, Sparkles, UserPlus, Users } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { kisiAdi } from '../alan/kisi'
@@ -6,6 +6,7 @@ import { turkceSirala } from '../alan/kurallar'
 import type { Kisi, Rol } from '../giris/katman'
 import { useOturum } from '../giris/Oturum'
 import { KisiOnayi, KisiResmi, RolAdi, SonGiris, useKisiler, type Onay } from './Kisiler'
+import { useYukle } from './Yukleme'
 
 const SATIR = 'flex min-h-12 w-full shrink-0 items-center gap-3 rounded-xl px-4 text-left hover:bg-yuzey2'
 const simge = { size: 19, strokeWidth: 1.75, className: 'shrink-0 text-vurgu' }
@@ -17,6 +18,7 @@ export function ProfilMenusu({ kok }: { kok: string }) {
   const git = useNavigate()
   const [acik, setAcik] = useState(false)
   const [liste, setListe] = useState(false)
+  const { yuklenebilir, yukle, pencere } = useYukle()
   const kapat = () => menu.current?.hidePopover()
   const secili = (yol: string) => (kok === yol ? 'page' : undefined)
   return (
@@ -38,6 +40,7 @@ export function ProfilMenusu({ kok }: { kok: string }) {
         <p className="mb-1 flex items-center gap-3 border-b border-cizgi px-3 pt-1 pb-3 font-semibold"><KisiResmi kisi={kullanici} /><span className="min-w-0 wrap-anywhere">{kisiAdi(kullanici)}</span></p>
         <Link to="/ayarlar" className={SATIR} aria-current={secili('/ayarlar')} onClick={kapat}><Settings {...simge} /> Ayarlar</Link>
         <Link to="/guncellemeler" className={SATIR} aria-current={secili('/guncellemeler')} onClick={kapat}><Sparkles {...simge} /> Güncellemeler</Link>
+        {yuklenebilir && <button type="button" className={SATIR} onClick={() => { kapat(); yukle() }}><Download {...simge} /> Uygulamayı yükle</button>}
         {admin && (
           <>
             <button type="button" className={SATIR} aria-expanded={liste} aria-controls="menu-kisileri" onClick={() => setListe(!liste)}>
@@ -61,6 +64,7 @@ export function ProfilMenusu({ kok }: { kok: string }) {
         )}
         <button type="button" className={SATIR} onClick={cikis}><LogOut {...simge} /> Çıkış yap</button>
       </div>
+      {pencere}
     </>
   )
 }

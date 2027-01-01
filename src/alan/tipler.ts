@@ -61,6 +61,12 @@ export interface Vefat {
   saglikId?: string
 }
 
+/** "Yeni" etiketi için elle verilen karar; yoksa otomatiktir. Göster, `an`dan 7 gün sonra kendiliğinden biter. */
+export interface YeniEtiketi {
+  secim: 'goster' | 'gizle'
+  an?: string
+}
+
 export type Hat = 'standart' | 'ozel' | 'melez'
 
 /** Tek tek izlenen bir canlının kartı. Zorunlu alan yalnızca türdür. */
@@ -100,6 +106,7 @@ export interface Kart extends Kayit {
   orijinal?: FotoRef
   galeri?: FotoRef[]
   yildiz?: boolean
+  yeniEtiketi?: YeniEtiketi
   vefat?: Vefat
 }
 

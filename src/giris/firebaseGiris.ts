@@ -5,6 +5,7 @@ import {
 import { arrayUnion, collection, deleteField, doc, onSnapshot, runTransaction, serverTimestamp, setDoc, updateDoc, type DocumentData, type Timestamp, type Transaction } from 'firebase/firestore'
 import { simdi as suAn } from '../alan/saat'
 import { cevir, hataMetni, kimlik, vt } from '../firebase'
+import { iosUygulamasi } from '../pwa/kurulum'
 import { epostaDuzelt, IZIN_YOK, type GirisKatmani, type Kisi, type OturumDurumu, type Rol } from './katman'
 
 const SAAT = 36e5
@@ -29,6 +30,26 @@ const girisHatasi = (h: unknown, yedek: string) => new Error(GIRIS_HATALARI[kod(
 
 /** Google, uygulamaların içindeki tarayıcılarda girişe izin vermez. */
 const uygulamaIci = () => /FBAN|FBAV|FB_IAB|Instagram|WhatsApp|Line\/|Twitter|; wv\)/.test(navigator.userAgent)
+
+/** iPhone'daki yüklü uygulamada Google penceresi kapansa da yanıt gelmeyebilir; giriş düğmesi sonsuza kadar beklemesin. */
+const yanitBekle = <T,>(is: Promise<T>): Promise<T> => {
+  if (!iosUygulamasi()) return is
+  return new Promise((tamam, red) => {
+    let z = 0
+    const say = () => {
+      clearTimeout(z)
+      if (document.visibilityState === 'visible') z = window.setTimeout(() => bitir(() => red(new Error('Google penceresi yanıt vermedi. Yeniden dene ya da e-posta ve şifrenle gir.'))), 60_000)
+    }
+    const bitir = (yap: () => void) => {
+      clearTimeout(z)
+      document.removeEventListener('visibilitychange', say)
+      yap()
+    }
+    document.addEventListener('visibilitychange', say)
+    say()
+    is.then((x) => bitir(() => tamam(x)), (h) => bitir(() => red(h)))
+  })
+}
 
 /** İnternet yoksa kuyrukta beklemez, hemen hata verir. */
 const hemen = (is: (i: Transaction) => Promise<unknown>) => cevir(runTransaction(vt, async (i) => void (await is(i))))
@@ -82,12 +103,13 @@ export class FirebaseGiris implements GirisKatmani {
       await deleteUser(u).catch(() => signOut(kimlik))
     }
     // Dinleme açık kalır; bağlantı gelince kişi kendiliğinden içeri alınır.
-    const baglantiYok = (mesaj = 'Bağlantı kurulamadı. İnternetini denetle.') => haber({ tur: 'disarida', mesaj })
+    const baglantiYok = () => haber({ tur: 'baglantisiz' })
     const bozuldu = (h: unknown) => {
       if (bitti) return
       if (kod(h) === 'permission-denied') return void reddet()
       console.warn(h)
-      baglantiYok(hataMetni(h) ?? 'Bir sorun oldu. Sayfayı yenile.')
+      if (kod(h) === 'unavailable') return baglantiYok()
+      haber({ tur: 'disarida', mesaj: hataMetni(h) ?? 'Bir sorun oldu. Sayfayı yenile.' })
     }
 
     /** Saatte en fazla bir kez; saati sunucu yazar. Üyelik yalnızca ilk girişte başlar. Kurallar da bunları denetler. */
@@ -116,7 +138,7 @@ export class FirebaseGiris implements GirisKatmani {
         if (s.metadata.hasPendingWrites) return
         const k = kisi(s.data())
         sonGiris = k.sonGiris
-        haber({ tur: 'iceride', kullanici: { id: u.uid, rol: k.rol, ad: k.ad ?? (ad || undefined), eposta: k.eposta, uyelik: k.uyelik, renk: k.renk, okunanDuyurular: s.data().okunanDuyurular, gorulenSurum: s.data().gorulenSurum } })
+        haber({ tur: 'iceride', kullanici: { id: u.uid, rol: k.rol, ana: k.ana, ad: k.ad ?? (ad || undefined), eposta: k.eposta, uyelik: k.uyelik, renk: k.renk, okunanDuyurular: s.data().okunanDuyurular, gorulenSurum: s.data().gorulenSurum } })
         girisiYaz()
       },
       bozuldu,
@@ -135,10 +157,11 @@ export class FirebaseGiris implements GirisKatmani {
     const google = new GoogleAuthProvider()
     google.setCustomParameters({ prompt: 'select_account' })
     try {
-      await signInWithPopup(kimlik, google)
+      await yanitBekle(signInWithPopup(kimlik, google))
     } catch (h) {
       // Pencereyi kapatmak hata değildir.
       if (VAZGECTI.includes(kod(h))) return
+      if (!kod(h) && h instanceof Error) throw h
       throw girisHatasi(h, 'Giriş yapılamadı. Yeniden dene.')
     }
   }

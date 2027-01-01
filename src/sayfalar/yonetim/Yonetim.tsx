@@ -4,7 +4,7 @@ import { Link, Route, Routes, useParams } from 'react-router'
 import { kisiAdi, yeniRenk } from '../../alan/kisi'
 import { ALAN_SINIRI, alanYaz, cogulYap, copKalanGun, goster, kucuk, kullanilanAlan, toplamCanli, turkceSirala, turSayisi } from '../../alan/kurallar'
 import { ekleYolu, ogeAdi, ogeGorseli, type FormluTablo, type Oge } from '../../alan/ogeler'
-import { bugun, denBeri, isodan, tarihAnahtari, tarihYaz, type EsnekTarih } from '../../alan/tarih'
+import { bugun, denBeri, isodan, tarihAnahtari, tarihSaatYaz, tarihYaz, type EsnekTarih } from '../../alan/tarih'
 import { GUNLUK_TURU, yeniKayit, type FotoRef, type Kayit, type Olay, type SiteAyarlari, type TabloAdi, type Tur, type Veri } from '../../alan/tipler'
 import { SITE } from '../../ayarlar/site'
 import { giris } from '../../baglanti'
@@ -94,29 +94,35 @@ function satirBilgisi(tablo: TabloAdi, k: Kayit, v: Veri): { ad: string; alt: st
   return { ad: x.baslik ?? x.ad ?? '-', alt: tablo === 'olaylar' ? `Hikâye, ${tarihYaz(x.tarih)}` : 'Tür', gorselli: false }
 }
 
-function Satir({ tablo, kayit, alt, children }: { tablo: TabloAdi; kayit: Kayit; alt?: string; children: ReactNode }) {
+function Satir({ tablo, kayit, alt, ek, children }: { tablo: TabloAdi; kayit: Kayit; alt?: string; ek?: string; children: ReactNode }) {
   const { ham } = useVeri()
   const b = satirBilgisi(tablo, kayit, ham)
   return (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-cizgi py-3">
       {b.gorselli && <span className="kucuk-foto w-18 shrink-0"><Foto id={b.foto?.fotoId} alt="" /></span>}
-      <span className="min-w-0 flex-[1_1_9rem]"><span className="line-clamp-2 text-lg font-semibold">{b.ad}</span><span className="line-clamp-1 text-yazi2">{alt ?? b.alt}</span></span>
+      <span className="min-w-0 flex-[1_1_9rem]"><span className="line-clamp-2 text-lg font-semibold">{b.ad}</span><span className="line-clamp-1 text-yazi2">{alt ?? b.alt}</span>{ek && <span className="block text-[0.95rem] text-yazi2">{ek}</span>}</span>
       <span className="flex items-center gap-1">{children}</span>
     </li>
   )
 }
 
+const KART_SIRASI = { ad: 'Ada göre', yeni: 'En yeni eklenen', eski: 'En eski eklenen' }
+
 function Liste() {
   const { yol } = useParams()
   const { v } = useVeri()
+  const { ana } = useOturum()
+  const [sira, setSira] = useState<keyof typeof KART_SIRASI>('ad')
   const [ara, setAra] = useState('')
   const l = LISTELER.find((x) => x.yol === yol)
   if (!l) return <Bulunamadi />
   const { tablo, ad } = l
+  const kartli = ana && ['kartlar', 'gruplar', 'bitkiler'].includes(tablo)
   const hepsi: Kayit[] =
     tablo === 'gunluk' ? [...v.gunluk].sort((a, b) => tarihAnahtari(b.tarih).localeCompare(tarihAnahtari(a.tarih)))
       : tablo === 'duyurular' ? duyuruSirasi(v.duyurular)
         : [...(v[tablo] as Kayit[])].sort((a, b) => turkceSirala(satirBilgisi(tablo, a, v).ad, satirBilgisi(tablo, b, v).ad))
+  if (kartli && sira !== 'ad') hepsi.sort((a, b) => (sira === 'yeni' ? -1 : 1) * (a.olusturma ?? '').localeCompare(b.olusturma ?? ''))
   const liste = hepsi.filter((k) => {
     const b = satirBilgisi(tablo, k, v)
     return kucuk(`${b.ad} ${b.alt}`).includes(kucuk(ara.trim()))
@@ -124,15 +130,22 @@ function Liste() {
   const ekle = EKLENEBILIR.find((e) => e.tablo === tablo)!
   return (
     <Sayfa baslik={ad} sag={<Link to={ekleYolu(tablo)} className="dugme dugme-ana"><Plus size={18} /> {ekle.ad}</Link>}>
+      {(hepsi.length > 6 || (kartli && hepsi.length > 1)) && <div className="mb-6 flex flex-wrap gap-3">
       {hepsi.length > 6 && (
-        <label className="relative mb-6 block max-w-md">
+        <label className="relative block max-w-md flex-[1_1_14rem]">
           <Search size={18} className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-yazi2" />
           <input type="search" className="girdi pl-10.5!" placeholder="Ara" aria-label={`${ad} içinde ara`} value={ara} onChange={(e) => setAra(e.target.value)} />
         </label>
       )}
+      {kartli && hepsi.length > 1 && (
+        <select className="girdi w-auto!" aria-label="Sıralama" value={sira} onChange={(e) => setSira(e.target.value as typeof sira)}>
+          {Object.entries(KART_SIRASI).map(([k, a]) => <option key={k} value={k}>{a}</option>)}
+        </select>
+      )}
+      </div>}
       {liste.length ? (
         <ul className="border-b border-cizgi">
-          {liste.map((k) => <Satir key={k.id} tablo={tablo} kayit={k}><DuzenleSil tablo={tablo} kayit={k as never} ad={satirBilgisi(tablo, k, v).ad} /></Satir>)}
+          {liste.map((k) => <Satir key={k.id} tablo={tablo} kayit={k} ek={kartli ? `Eklendi: ${k.olusturma ? tarihSaatYaz(k.olusturma) : '-'}` : undefined}><DuzenleSil tablo={tablo} kayit={k as never} ad={satirBilgisi(tablo, k, v).ad} /></Satir>)}
         </ul>
       ) : <BosDurum baslik={ara ? 'Aramana uyan kayıt yok' : 'Henüz kayıt yok'} />}
     </Sayfa>

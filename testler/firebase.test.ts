@@ -261,7 +261,7 @@ describe('giriş', () => {
   it('bağlantı hatası izin hatası sanılmaz', async () => {
     sunucu.cevrimdisi = true
     const o = await gir('uye@ornek.test')
-    expect(o.son()).toMatchObject({ tur: 'disarida', mesaj: expect.stringContaining('Bağlantı') })
+    expect(o.son()).toEqual({ tur: 'baglantisiz' })
     expect([auth.silinen, auth.cikis]).toEqual([0, 0])
     o.birak()
   })

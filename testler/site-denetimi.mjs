@@ -939,6 +939,144 @@ const bolumler = {
     }
   },
 
+  async kayitBilgisi() {
+    const kartlar = [
+      { id: 'a', turId: 'lepistes', ad: 'Ayla', olusturma: '2027-01-01T15:12:00Z', guncelleme: '2027-01-01T17:50:00Z' },
+      { id: 'b', turId: 'lepistes', ad: 'Bora', olusturma: '2026-12-01T10:00:00Z', guncelleme: '2026-12-01T10:00:00Z', vefat: {} },
+      { id: 'c', turId: 'lepistes', ad: 'Cem', olusturma: null, guncelleme: null },
+      { id: 'd', turId: 'lepistes', ad: 'Doğan', evre: 'genc', gelis: 'dogum', gelisTarihi: { yil: new Date().getFullYear() - 1 } },
+    ]
+    const ayni = { olusturma: '2026-11-22T10:00:00Z', guncelleme: '2026-11-22T10:00:00Z' }
+    const s = await ac()
+    await s.goto(KOK + '/')
+    await doldur(s, { kartlar, gruplar: [{ id: 'g', turId: 'neon', adet: 5, ...ayni }], bitkiler: [{ id: 'e', ad: 'Java', ...ayni }] })
+    await s.reload()
+    const satir = s.locator('.kayit-bilgisi')
+    for (const [id, beklenen] of [['a', 'Karta eklendi: 1 Oca 2027, Saat 18:12 · Son düzenleme: 1 Oca 2027, Saat 20:50'], ['b', 'Karta eklendi: 1 Ara 2026, Saat 13:00'], ['c', 'Karta eklendi: -'], ['g', 'Karta eklendi: 22 Kas 2026, Saat 13:00'], ['e', 'Karta eklendi: 22 Kas 2026, Saat 13:00']]) {
+      await s.goto(KOK + '/kart/' + id)
+      await satir.waitFor()
+      assert.equal(await satir.innerText(), beklenen)
+    }
+    if (process.env.RESIM) { await s.goto(KOK + '/kart/a'); await satir.scrollIntoViewIfNeeded(); await s.screenshot({ path: process.env.RESIM + '/kayit-1280.png' }) }
+    // Yönetim listesi: eklenme yazısı ve sıralama
+    await s.goto(KOK + '/yonetim/liste/kartlar')
+    await s.getByText('Eklendi: 1 Oca 2027, Saat 18:12').waitFor()
+    const adlar = async () => (await s.locator('main li .font-semibold.line-clamp-2').allInnerTexts()).filter((x) => x !== 'Doğan')
+    assert.deepEqual(await adlar(), ['Ayla', 'Bora', 'Cem'])
+    await s.getByLabel('Sıralama').selectOption('eski')
+    assert.deepEqual(await adlar(), ['Cem', 'Bora', 'Ayla'])
+    await s.getByLabel('Sıralama').selectOption('yeni')
+    assert.deepEqual(await adlar(), ['Ayla', 'Bora', 'Cem'])
+    if (process.env.RESIM) await s.screenshot({ path: process.env.RESIM + '/liste-1280.png' })
+
+    // Etiket seçeneği: Göster hemen görünür, Gizle kaldırır
+    await s.goto(KOK + '/baliklar')
+    await kart(s, 'Doğan').getByText(/^Akvaryumda doğdu · .*\(Tahmini\)$/).waitFor()
+    assert.equal(await s.locator('.yeni-etiketi').count(), 0, 'yaşı belli balıkta eklenme gününe bakılmaz')
+    for (const [secim, sayi] of [['Göster', 1], ['Gizle', 0], ['Otomatik', 0]]) {
+      await s.goto(KOK + '/yonetim/duzenle/kart/d')
+      await alan(s, 'Yeni etiketi').getByRole('button', { name: secim }).click()
+      if (process.env.RESIM && sayi) { await alan(s, 'Yeni etiketi').scrollIntoViewIfNeeded(); await s.screenshot({ path: process.env.RESIM + '/etiket-formu.png' }) }
+      await kaydet(s)
+      await kartAdi(s).waitFor()
+      await s.goto(KOK + '/baliklar')
+      await kart(s, 'Doğan').waitFor()
+      assert.equal(await s.locator('.yeni-etiketi').count(), sayi, secim)
+    }
+
+    // Üye görünümü, başka admin ve üye bunları görmez
+    const gormez = async () => {
+      await s.goto(KOK + '/kart/a')
+      await kartAdi(s).waitFor()
+      assert.equal(await satir.count(), 0)
+    }
+    await s.evaluate(() => localStorage.setItem('akvaryum.uye-gorunumu', '1'))
+    await s.reload()
+    await gormez()
+    for (const rol of ['admin', 'uye']) {
+      await s.evaluate((rol) => {
+        localStorage.removeItem('akvaryum.uye-gorunumu')
+        sessionStorage.setItem('sahte.oturum', 'uye@ornek.test')
+        localStorage.setItem('sahte.kisiler', JSON.stringify([{ eposta: 'uye@ornek.test', rol, ad: 'Ikinci Üye', uyelik: '2026-06-06T10:00:00Z', sonGiris: '2026-06-07T10:00:00Z', gorulenSurum: '99.0.0' }]))
+      }, rol)
+      await s.reload()
+      await gormez()
+      if (rol === 'admin') {
+        await s.goto(KOK + '/yonetim/liste/kartlar')
+        await s.getByRole('heading', { name: 'Kartlar' }).waitFor()
+        assert.deepEqual([await s.getByText('Eklendi:').count(), await s.getByLabel('Sıralama').count()], [0, 0])
+      }
+    }
+  },
+
+  async yukleme() {
+    const resim = async (s, ad) => { if (process.env.RESIM) { await s.waitForTimeout(300); await s.screenshot({ path: `${process.env.RESIM}/${ad}.png` }) } }
+    const oneri = (s) => s.getByRole('complementary', { name: 'Uygulama önerisi' })
+    const telefon = { en: 360, boy: 740, hasTouch: true, isMobile: true }
+    const olay = (s) => s.evaluate(() => dispatchEvent(Object.assign(new Event('beforeinstallprompt', { cancelable: true }), { prompt: async () => { window.soruldu = (window.soruldu ?? 0) + 1; return { outcome: 'accepted' } } })))
+
+    // Android: öneri, tarayıcının yükleme penceresi
+    const a = await ac(telefon)
+    await a.goto(KOK + '/')
+    await a.locator('main').waitFor()
+    assert.equal(await oneri(a).count(), 0, 'yüklenemeyen tarayıcıda öneri çıkmaz')
+    await olay(a)
+    await oneri(a).waitFor()
+    await resim(a, 'oneri-360')
+    const k = async (x) => x.boundingBox()
+    const [o, menu, ekle] = [await k(oneri(a)), await k(a.locator('.alt-menu')), await k(a.locator('.ekle-dugmesi'))]
+    assert.ok(o.y + o.height <= menu.y && ekle.y + ekle.height <= o.y, 'öneri hiçbir düğmenin üstüne gelmez')
+    await a.goto(KOK + '/yonetim/ekle/kart')
+    await a.getByRole('heading', { name: 'Kart ekle' }).waitFor()
+    assert.equal(await oneri(a).count(), 0, 'formda öneri çıkmaz')
+    await a.goto(KOK + '/')
+    await a.getByRole('button', { name: 'Uygulama olarak yükle' }).click()
+    assert.equal(await a.evaluate(() => window.soruldu), 1)
+    await olay(a)
+    await sec(a, 'Öneriyi kapat')
+    await a.reload()
+    await a.locator('main').waitFor()
+    await olay(a)
+    await a.waitForTimeout(200)
+    assert.equal(await oneri(a).count(), 0, 'kapatan bir daha görmez')
+    await profil(a, 'Uygulamayı yükle')
+    assert.equal(await a.evaluate(() => window.soruldu), 1)
+    await olay(a)
+    await a.evaluate(() => dispatchEvent(new Event('appinstalled')))
+    await sec(a, 'Profil menüsü')
+    await a.locator('#profil-menusu').getByText('Çıkış yap').waitFor()
+    await resim(a, 'menu-yuklu-360')
+    assert.equal(await a.getByText('Uygulamayı yükle').count(), 0, 'yüklüyse seçenek görünmez')
+
+    // iPhone: adımlar; karşılama penceresi açıkken öneri beklemede
+    const userAgent = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1'
+    const i = await ac({ ...telefon, userAgent, rol: 'uye' })
+    await i.addInitScript(() => localStorage.setItem('sahte.yenilik', '1'))
+    await i.goto(KOK + '/')
+    await i.evaluate(() => localStorage.setItem('sahte.kisiler', JSON.stringify([{ eposta: 'uye@ornek.test', rol: 'uye', ad: 'Ikinci Üye', uyelik: '2026-06-06T10:00:00Z', sonGiris: '2026-06-07T10:00:00Z' }])))
+    await i.reload()
+    await i.locator('dialog.karsilama').waitFor()
+    assert.equal(await oneri(i).isVisible(), false, 'karşılama penceresiyle üst üste gelmez')
+    await i.locator('dialog.karsilama').getByRole('button', { name: 'Kapat' }).click()
+    await oneri(i).waitFor()
+    await i.getByRole('button', { name: 'Uygulama olarak yükle' }).click()
+    await pencere(i, 'iPhone’a yükle').getByText('Listeyi aşağı kaydır').waitFor()
+    await resim(i, 'iphone-360')
+    assert.ok(await pencere(i, 'iPhone’a yükle').evaluate((e) => e.scrollWidth <= e.clientWidth))
+    await sec(i, 'Kapat')
+    await sec(i, 'Öneriyi kapat')
+    await profil(i, 'Uygulamayı yükle')
+    await pencere(i, 'iPhone’a yükle').waitFor()
+
+    // Yüklü uygulamanın içinde ne öneri ne de menü satırı olur
+    const y = await ac({ ...telefon, userAgent })
+    await y.addInitScript(() => Object.defineProperty(navigator, 'standalone', { value: true }))
+    await y.goto(KOK + '/')
+    await sec(y, 'Profil menüsü')
+    await y.locator('#profil-menusu').getByText('Çıkış yap').waitFor()
+    assert.deepEqual([await oneri(y).count(), await y.getByText('Uygulamayı yükle').count()], [0, 0])
+  },
+
   async klavye() {
     const s = await ac()
     await s.goto(KOK + '/baliklar')

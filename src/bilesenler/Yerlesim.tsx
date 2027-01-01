@@ -9,6 +9,7 @@ import { AltBilgi } from './AltBilgi'
 import { EkleDugmesi } from './EkleDugmesi'
 import { Logo } from './Logo'
 import { ProfilMenusu } from './ProfilMenusu'
+import { YuklemeOnerisi } from './Yukleme'
 
 const MENU: { yol: string; ad: string; Simge: LucideIcon; ton: string }[] = [
   { yol: '/', ad: 'Ana Sayfa', Simge: House, ton: 'buz' },
@@ -106,6 +107,7 @@ export function Yerlesim({ konum, children }: { konum: Location; children: React
 
       <AltBilgi className={admin && !formda ? 'pb-36 lg:pb-28 min-[1400px]:pb-8' : uyeGorunumu ? 'pb-36 lg:pb-20' : 'pb-20 lg:pb-8'} />
 
+      {!formda && <YuklemeOnerisi />}
       {admin && !formda && <EkleDugmesi />}
       {uyeGorunumu && <button type="button" className="gorunum-cubugu" onClick={() => uyeGorunumuSec(false)}>Üye görünümündesin · <span className="font-semibold text-vurgu">Kapat</span></button>}
 

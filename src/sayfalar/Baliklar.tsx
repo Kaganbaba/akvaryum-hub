@@ -40,7 +40,7 @@ export function Baliklar() {
     ...v.gruplar.map((kayit): Oge => ({ tablo: 'gruplar', kayit })),
   ]
   const turAdi = (id: string) => turler.find((t) => t.id === id)?.ad ?? ''
-  const gelis = (o: Oge) => ('gelisTarihi' in o.kayit && tarihAnahtari(o.kayit.gelisTarihi)) || o.kayit.olusturma.slice(0, 10)
+  const gelis = (o: Oge) => ('gelisTarihi' in o.kayit && tarihAnahtari(o.kayit.gelisTarihi)) || (o.kayit.olusturma ?? '').slice(0, 10)
   const kelimeler = kucuk(ara).split(/\s+/).filter(Boolean)
   const uyan = hepsi
     .filter((o) => {
@@ -53,7 +53,7 @@ export function Baliklar() {
     })
     .sort((a, b) =>
       sira === 'ad' ? turkceSirala(ogeAdi(a, v), ogeAdi(b, v))
-        : (sira === 'yeni' ? -1 : 1) * (gelis(a).localeCompare(gelis(b)) || a.kayit.olusturma.localeCompare(b.kayit.olusturma)))
+        : (sira === 'yeni' ? -1 : 1) * (gelis(a).localeCompare(gelis(b)) || (a.kayit.olusturma ?? '').localeCompare(b.kayit.olusturma ?? '')))
   const oldu = (o: Oge) => o.tablo === 'kartlar' && !!o.kayit.vefat
   const yasayan = uyan.filter((o) => !oldu(o))
   const anisina = uyan.filter(oldu)

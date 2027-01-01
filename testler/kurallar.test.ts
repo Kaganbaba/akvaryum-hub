@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import {
-  cogulYap, degisiklikleriUygula, dosyaAdi, esAdListesi, esIdleri, esTekrari, etkinVeri, gelisYazisi, goster, kartHatalari, katilimMetni, kayittakiFotolar, olumKaydi, olumSebebi, saglikDurumu, saglikKayitlari, tahminYaz, toplamCanli,
+  cogulYap, degisiklikleriUygula, dosyaAdi, esAdListesi, esIdleri, esTekrari, etiketSecimi, etkinVeri, gelisYazisi, goster, kartHatalari, katilimMetni, kayittakiFotolar, olumKaydi, olumSebebi, saglikDurumu, saglikKayitlari, tahminYaz, toplamCanli,
   turSayisi, yasBilgisi, yavrulari, yeniMi, yetiskinOzeti,
 } from '../src/alan/kurallar'
 import { basHarfler, kisiRengi, RENK_SAYISI, yeniRenk } from '../src/alan/kisi'
@@ -263,7 +263,11 @@ describe('boş alanlar ve metinler', () => {
     expect(y({ gelisTarihi: { yil: 2025 } })).toBe('2 yıl önce geldi (Tahmini)')
     expect(y({ gelisTarihi: { yil: 2026, ay: 12, gun: 31, tahmini: true } })).toBe('Dün geldi (Tahmini)')
     expect([y({}), y({ gelisTarihi: { yil: 2026 }, vefat: {} })]).toEqual([undefined, undefined])
-    expect(y({ gelis: 'dogum', gelisTarihi: { yil: 2026 } })).toBe('Akvaryumda doğdu')
+    const d = (yil: number, ay?: number, gun?: number) => y({ gelis: 'dogum', gelisTarihi: { yil, ay, gun } })
+    expect(d(2026, 9)).toBe('Akvaryumda doğdu · 4 aylık (Tahmini)')
+    expect(gelisYazisi(kart('a', { gelis: 'dogum', gelisTarihi: { yil: 2026, ay: 9 } }), { yil: 2027, ay: 1, gun: 20 })).toBe('Akvaryumda doğdu · 4 aylık (Tahmini)')
+    expect([d(2026, 12, 29), d(2026, 11, 28), d(2025, 8, 1), d(2025, 1, 1), d(2027, 1, 1)]).toEqual(['3 günlük', '1 ay 4 günlük', '1 yıl 5 aylık', '2 yaşında', '1 günden küçük'].map((x) => 'Akvaryumda doğdu · ' + x))
+    expect([y({ gelis: 'dogum' }), d(2027, 2, 1)]).toEqual(['Akvaryumda doğdu', 'Akvaryumda doğdu'])
   })
   it('yaş: alınanda akvaryum yaşı, doğanda yaşı; ölümde durur', () => {
     const simdi = { yil: 2027, ay: 1, gun: 1 }
@@ -279,7 +283,34 @@ describe('boş alanlar ve metinler', () => {
     const t = (gun?: number) => ({ yil: 2027, ay: 1, gun })
     expect([y({ gelisTarihi: t(10) }), y({ gelisTarihi: t(4) }), y({ gelisTarihi: t(3) }), y({ gelisTarihi: t(11) })]).toEqual([true, true, false, false])
     expect([y({ gelisTarihi: t() }), y({ gelisTarihi: { ...t(9), tahmini: true } }), y({ gelisTarihi: t(9), vefat: {} }), y({})]).toEqual([false, false, false, false])
-    expect([y({ gelis: 'dogum', olusturma: '2027-01-04T12:00:01Z' }), y({ gelis: 'dogum', olusturma: '2027-01-03T12:00:00Z' })]).toEqual([true, false])
+    // Doğanda doğum tarihi varsa kartın eklenme anına hiç bakılmaz.
+    const d = (ek: Partial<Kart>) => y({ gelis: 'dogum', olusturma: '2027-01-10T11:00:00Z', ...ek })
+    expect([d({ gelisTarihi: t(4) }), d({ gelisTarihi: t(3) }), d({ gelisTarihi: t() }), d({ gelisTarihi: { yil: 2027 } }), d({ gelisTarihi: { yil: 2026, ay: 9 } }), d({ gelisTarihi: t(11) })]).toEqual([true, false, false, false, false, false])
+    expect([d({}), d({ evre: 'yavru' }), d({ evre: 'genc' }), d({ evre: 'yetiskin' }), d({ olusturma: '2027-01-03T12:00:00Z' }), d({ olusturma: undefined })]).toEqual([true, true, false, false, false, false])
+  })
+  it('"Yeni" etiketi elle gösterilir, gizlenir; Göster 7 gün sonra Otomatik olur', async () => {
+    const an = Date.parse('2027-01-10T12:00:00Z')
+    const g = (gun: string): Partial<Kart> => ({ yeniEtiketi: { secim: 'goster', an: `2027-01-${gun}T12:00:01Z` } })
+    expect([yeniMi(kart('a', g('03')), an), yeniMi(kart('a', g('02')), an), yeniMi(kart('a', { ...g('09'), vefat: {} }), an)]).toEqual([true, false, false])
+    expect(etiketSecimi(kart('a', g('02')), an)).toBeUndefined()
+    expect(yeniMi(kart('a', { gelisTarihi: { yil: 2027, ay: 1, gun: 10 }, yeniEtiketi: { secim: 'gizle' } }), an)).toBe(false)
+    await i.kartKaydet(kart('e', { yeniEtiketi: { secim: 'goster' } }))
+    const ilk = v.kartlar.find((k) => k.id === 'e')!
+    expect(Math.abs(Date.parse(ilk.yeniEtiketi!.an!) - Date.now())).toBeLessThan(2000)
+    await i.kartKaydet({ ...ilk, ad: 'x' })
+    expect(v.kartlar.find((k) => k.id === 'e')!.yeniEtiketi).toEqual(ilk.yeniEtiketi)
+    await i.kartKaydet({ ...ilk, yeniEtiketi: { secim: 'goster', an: '2020-01-01T00:00:00Z' } })
+    expect(v.kartlar.find((k) => k.id === 'e')!.yeniEtiketi).toBeUndefined()
+  })
+  it('kartın eklenme anı düzenlemede değişmez, bilinmiyorsa uydurulmaz', async () => {
+    await i.kartKaydet(kart('o'))
+    const ilk = v.kartlar.find((k) => k.id === 'o')!
+    expect(ilk.guncelleme).toBe(ilk.olusturma)
+    await i.kartKaydet({ ...ilk, olusturma: '2000-01-01T00:00:00Z' })
+    expect(v.kartlar.find((k) => k.id === 'o')!.olusturma).toBe(ilk.olusturma)
+    Object.assign(v.kartlar.find((k) => k.id === 'o')!, { olusturma: undefined })
+    await i.kartKaydet({ ...ilk, ad: 'y' })
+    expect(v.kartlar.find((k) => k.id === 'o')!.olusturma).toBeUndefined()
   })
   it('duyuru cümlesi dolu alanlara göre kurulur', () => {
     const t = v.turler

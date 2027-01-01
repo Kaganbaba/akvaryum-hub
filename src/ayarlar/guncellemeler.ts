@@ -16,6 +16,18 @@ export interface Guncelleme {
 
 export const GUNCELLEMELER: Guncelleme[] = [
   {
+    surum: '1.2.0',
+    baslik: 'Site artık uygulama gibi yüklenebiliyor',
+    an: '2027-01-01T18:44:01Z',
+    ozet: 'Telefonuna ya da bilgisayarına ekle, tek dokunuşla aç.',
+    yeni: [
+      'Profil menüsündeki "Uygulamayı yükle" ile site ana ekrana ekleniyor.',
+      'Akvaryumda doğan balıkların yaşı kapakta yazıyor.',
+    ],
+    iyilestirme: ['İnternet yokken boş sayfa yerine "Bağlantı yok" ekranı açılıyor.', 'Yeni sürüm çıkınca haber veriliyor.'],
+    duzeltme: ['"Yeni" etiketi artık yalnızca gerçekten yeni balıklarda görünüyor.'],
+  },
+  {
     surum: '1.1.0',
     baslik: 'Yenilikler artık karşına çıkıyor',
     an: '2027-01-01T18:10:58Z',

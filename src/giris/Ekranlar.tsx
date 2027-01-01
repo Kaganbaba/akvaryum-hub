@@ -1,7 +1,8 @@
-import { ArrowLeft, KeyRound } from 'lucide-react'
+import { ArrowLeft, KeyRound, RefreshCw, WifiOff } from 'lucide-react'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { giris } from '../baglanti'
 import { ElYazisi } from '../bilesenler/ElYazisi'
+import { iosUygulamasi } from '../pwa/kurulum'
 import balik from '../varlik/lepistes-erkek.webp'
 
 /** Giriş ekranının sahnesi. Burada özel hiçbir içerik bulunmaz. */
@@ -16,6 +17,17 @@ function GirisSahnesi({ children }: { children: ReactNode }) {
     </main>
   )
 }
+
+/** İnternet yokken beyaz sayfa yerine açılır. Bağlantı gelince site kendiliğinden devam eder. */
+export const BaglantiYok = () => (
+  <GirisSahnesi>
+    <div role="status" className="grid max-w-sm justify-items-start gap-3">
+      <h2 className="flex items-center gap-3 text-3xl"><WifiOff size={28} strokeWidth={1.75} className="shrink-0 text-vurgu" aria-hidden="true" /> Bağlantı yok</h2>
+      <p className="text-lg text-yazi2">İnternetin gelince site kendiliğinden açılır.</p>
+      <button type="button" className="dugme dugme-cizgi mt-2" onClick={() => location.reload()}><RefreshCw size={18} /> Yeniden dene</button>
+    </div>
+  </GirisSahnesi>
+)
 
 const GoogleSimgesi = () => (
   <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true">
@@ -57,6 +69,7 @@ export function GirisEkrani({ mesaj }: { mesaj?: string }) {
           {uyari}
           <button type="button" className="dugme dugme-ana" disabled={mesgul} onClick={() => yap(() => giris.gir())}><GoogleSimgesi /> Google ile giriş yap</button>
           <button type="button" className="dugme dugme-cizgi" onClick={() => gec('sifre')}><KeyRound size={18} /> E-posta ve şifreyle gir</button>
+          {iosUygulamasi() && <p className="max-w-sm text-yazi2">Google penceresi takılırsa e-posta ve şifrenle gir. Şifren yoksa siteyi Safari’de açıp Ayarlar’dan ekle.</p>}
         </div>
       </GirisSahnesi>
     )

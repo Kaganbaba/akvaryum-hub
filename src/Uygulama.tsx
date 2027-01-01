@@ -7,6 +7,7 @@ import { BuyutmeSaglayici } from './bilesenler/Buyutme'
 import { BosDurum } from './bilesenler/Durumlar'
 import { EylemSaglayici } from './bilesenler/Eylemler'
 import { kartIdBul, useGecisliKonum, type KartDurumu } from './bilesenler/gecis'
+import { SurumSeridi } from './bilesenler/Yukleme'
 import { Yerlesim } from './bilesenler/Yerlesim'
 import { OturumSaglayici, useOturum } from './giris/Oturum'
 import { AnaSayfa } from './sayfalar/AnaSayfa'
@@ -72,6 +73,7 @@ export function Uygulama() {
   return (
     // Geçişler ertelenmeden, tek seferde çizilir.
     <HashRouter useTransitions={false}>
+      <SurumSeridi />
       <OturumSaglayici>
         <BildirimSaglayici>
           <VeriSaglayici>

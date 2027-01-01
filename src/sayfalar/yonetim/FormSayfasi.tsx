@@ -1,7 +1,7 @@
 import { ArrowLeft, CircleCheck, PencilLine } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
-import { esAdListesi, esIdleri, esTekrari, grupMetni, kartAdi, kartHatalari, katilimMetni, kayittakiFotolar, kucuk, saglikKayitlari, turkceSirala, yasBilgisi, yavrulari } from '../../alan/kurallar'
+import { esAdListesi, esIdleri, esTekrari, etiketSecimi, grupMetni, kartAdi, kartHatalari, katilimMetni, kayittakiFotolar, kucuk, saglikKayitlari, turkceSirala, yasBilgisi, yavrulari } from '../../alan/kurallar'
 import { FORM_ADI, type FormluTablo } from '../../alan/ogeler'
 import { bugun, tarihYaz } from '../../alan/tarih'
 import {
@@ -174,6 +174,11 @@ function KartFormu(p: FormProps<Kart>) {
           {k.cinsiyet && <Kutucuk etiket="Tahmini" deger={k.cinsiyet.tahmini} degis={(t) => degis({ cinsiyet: { ...k.cinsiyet!, tahmini: t || undefined } })} />}
         </Alan>
         <Alan etiket="Evresi" grup><Secenekler secenekler={EVRE} deger={k.evre} degis={(evre) => degis({ evre })} /></Alan>
+        {!k.vefat && (
+          <Alan etiket="Yeni etiketi" ipucu="Otomatik: ilk 7 gün görünür. “Göster” 7 gün sonra kendiliğinden Otomatik’e döner." grup>
+            <Secenekler zorunlu secenekler={{ otomatik: 'Otomatik', goster: 'Göster', gizle: 'Gizle' }} deger={etiketSecimi(k) ?? 'otomatik'} degis={(s) => s !== (etiketSecimi(k) ?? 'otomatik') && degis({ yeniEtiketi: s === 'goster' || s === 'gizle' ? { secim: s } : undefined })} />
+          </Alan>
+        )}
         <Kutucuk etiket="Ana Sayfa'da öne çıkar" deger={k.yildiz} degis={(y) => degis({ yildiz: y || undefined })} />
       </FormBolumu>
 
