@@ -1,8 +1,10 @@
 import { Feather, Pencil, Star, Trash2 } from 'lucide-react'
 import { memo } from 'react'
+import { grupBitti, grupSayisi, kayipSayisi } from '../alan/grup'
 import { gelisYazisi, goster } from '../alan/kurallar'
 import { duzenleYolu, ogeAdi, ogeGorseli, type FormluTablo, type Oge } from '../alan/ogeler'
 import { tarihYaz } from '../alan/tarih'
+import { alanVar } from '../alan/turAyari'
 import { CINSIYET, KONUM, type Kart, type Tablolar, type Veri } from '../alan/tipler'
 import { useOturum } from '../giris/Oturum'
 import { useVeri } from '../veri/Baglam'
@@ -15,11 +17,11 @@ import { useSimdi } from './Sure'
 
 export const yasamAraligi = (g?: string, b?: string) => `${goster(g)} – ${goster(b)}`
 
-function altYazi(o: Oge, v: Veri, ad: string) {
+function altYazi(o: Oge, v: Veri, ad: string, anisina?: boolean) {
   if (o.tablo === 'bitkiler') return o.kayit.bilimselAd || (o.kayit.konum ? KONUM[o.kayit.konum] : '-')
   const tur = v.turler.find((t) => t.id === o.kayit.turId)?.ad
-  if (o.tablo === 'gruplar') return [`${goster(o.kayit.adet)} adet`, tur !== ad && tur].filter(Boolean).join(', ')
-  const yazi = [o.kayit.cinsiyet && CINSIYET[o.kayit.cinsiyet.deger], tur].filter(Boolean).join(', ')
+  if (o.tablo === 'gruplar') return [anisina ? `${kayipSayisi(o.kayit)} kayıp` : `${goster(grupSayisi(o.kayit))} adet`, tur !== ad && tur].filter(Boolean).join(', ')
+  const yazi = [alanVar(v.turler, o.kayit.turId, 'cinsiyet') && o.kayit.cinsiyet && CINSIYET[o.kayit.cinsiyet.deger], tur].filter(Boolean).join(', ')
   return yazi === ad ? '' : yazi
 }
 
@@ -57,15 +59,15 @@ export function DuzenleSil<T extends FormluTablo>({ tablo, kayit, ad }: { tablo:
   )
 }
 
-/** Kaydı değişmeyen kart, sayfa ya da tür değişince yeniden çizilmez. */
-export const CanliKarti = memo(function CanliKarti({ oge }: { oge: Oge }) {
+/** Kaydı değişmeyen kart, sayfa ya da tür değişince yeniden çizilmez. `anisina`: Anısına bölümünde duran kart. */
+export const CanliKarti = memo(function CanliKarti({ oge, anisina }: { oge: Oge; anisina?: boolean }) {
   const { v, i } = useVeri()
   const { admin } = useOturum()
   const calistir = useCalistir()
   const ad = ogeAdi(oge, v)
-  const vefat = oge.tablo === 'kartlar' && oge.kayit.vefat
+  const vefat = oge.tablo === 'kartlar' ? !!oge.kayit.vefat : oge.tablo === 'gruplar' && (anisina || grupBitti(oge.kayit))
   const yildiz = oge.tablo === 'kartlar' && !!oge.kayit.yildiz
-  const alt = altYazi(oge, v, ad)
+  const alt = altYazi(oge, v, ad, anisina)
   return (
     <article className="min-w-0">
       <KartBagi id={oge.kayit.id} className={`canli-kart block ${vefat ? 'anisina' : ''}`}>
@@ -101,10 +103,10 @@ export const CanliKarti = memo(function CanliKarti({ oge }: { oge: Oge }) {
       )}
     </article>
   )
-}, (a, b) => a.oge.kayit === b.oge.kayit)
+}, (a, b) => a.oge.kayit === b.oge.kayit && a.anisina === b.anisina)
 
-export const KartIzgarasi = ({ ogeler }: { ogeler: Oge[] }) => (
+export const KartIzgarasi = ({ ogeler, anisina }: { ogeler: Oge[]; anisina?: boolean }) => (
   <div className="kart-izgara grid gap-x-8 gap-y-12 sm:grid-cols-2 lg:grid-cols-3">
-    {ogeler.map((o) => <CanliKarti key={o.kayit.id} oge={o} />)}
+    {ogeler.map((o) => <CanliKarti key={o.kayit.id} oge={o} anisina={anisina} />)}
   </div>
 )

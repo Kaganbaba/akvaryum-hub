@@ -1,6 +1,8 @@
 import { Feather } from 'lucide-react'
 import { yeniMi } from '../alan/kurallar'
+import { gorunen, hatAdi } from '../alan/turAyari'
 import type { Kart } from '../alan/tipler'
+import { useVeri } from '../veri/Baglam'
 import { useSimdi } from './Sure'
 
 const Pirilti = ({ n }: { n: number }) => (
@@ -10,13 +12,13 @@ const Pirilti = ({ n }: { n: number }) => (
 const Yeni = () => <span className="yeni-etiketi">Yeni<Pirilti n={1} /><Pirilti n={2} /><Pirilti n={3} /></span>
 
 /** Öne çıkanların dolgun yıldızından farklı, ince ışınlı bir yıldız. */
-export const OzelTur = () => <span className="ozel-tur"><i aria-hidden="true" /><span>Özel tür</span></span>
+export const OzelTur = ({ kart }: { kart: Kart }) => <span className="ozel-tur"><i aria-hidden="true" /><span>{hatAdi(useVeri().v.turler, kart)}</span></span>
 
 /** Kart görselinin köşesindeki yazılar. */
 export function KartEtiketleri({ kart }: { kart: Kart }) {
   const yeni = yeniMi(kart, useSimdi())
-  const ozel = kart.hat === 'ozel'
-  return (yeni || ozel) && <span className="etiketler">{yeni && <Yeni />}{ozel && <OzelTur />}</span>
+  const ozel = gorunen(kart, useVeri().v.turler).hat === 'ozel'
+  return (yeni || ozel) && <span className="etiketler">{yeni && <Yeni />}{ozel && <OzelTur kart={kart} />}</span>
 }
 
 /** Ölen balığın adının yanındaki küçük simge. */

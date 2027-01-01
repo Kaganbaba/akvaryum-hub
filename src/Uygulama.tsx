@@ -36,7 +36,7 @@ function Sayfalar() {
   const oge = ogeBul(v, kartId)
   // Kart, geldiği sayfanın üstünde açılır. Silinmiş kartta da o sayfa görünmeye devam eder.
   const arka = (konum.state as KartDurumu | null)?.arka
-  const gorunen = kartId ? (arka ?? (oge ? sayfa(oge.tablo === 'bitkiler' ? '/bitkiler' : '/baliklar') : konum)) : konum
+  const gorunen = kartId ? (arka ?? (oge ? sayfa(oge.tablo === 'bitkiler' ? '/bitkiler' : `/baliklar/${oge.kayit.turId}`) : konum)) : konum
 
   return (
     <EylemSaglayici>

@@ -36,7 +36,13 @@ Siteyi üye gözüyle görmek için **Profil simgesi > Üye görünümü**.
 3. Fotoğrafları ekle: **Kart görseli** kapakta görünür, **Orijinal fotoğraf** gerçek çekimdir.
 4. Duyuru ya da günlük kaydı istiyorsan alttaki kutucukları işaretle, sonra **Kaydet**.
 
-- Neon ya da karides gibi tek tek izlemediklerin için **Grup** ekle. Kendi kartı olan balığı grubun adedine katma.
+- Neon ya da karides gibi tek tek izlemediklerin için **Grup** ekle. Her alımı ayrı satır yaz (akvaryumcu, adet, tarih), toplam kendiliğinden hesaplanır. Kendi kartı olan balığı grubun adedine katma.
+- **Nereden alındı:** Yazmaya başlayınca kayıtlı yerler çıkar, altında oradan alınan balıklar yazar. Listeden seç ya da **Yeni yer olarak ekle**ye bas; adı aynı olsa da ayrı yer olur. Adres yazma.
+- **Yönetim > Yerler:** Yerin adını değiştirir, not ekler, iki yeri birleştirir, balığı başka yere taşırsın. Eskiden yazılmış yerler burada sorulur; onaylamadan hiçbiri birleştirilmez.
+- Çoktan ölmüş bir balığı eklerken formda **Durumu: Vefat etti**yi seç. Kart doğrudan Anısına'ya gider, günlüğe yalnızca ölümü yazılır.
+- Gruptan ölen olunca karttaki **Vefat etti**ye bas; kaç tane olduğunu sorar, sayı azalır, günlüğe yazılır. Yanlışsa karttaki **Kayıplar** listesinden geri al. Hepsi ölen grup yalnızca Anısına'da kalır.
+- Hangi türde hangi alanların görüneceği **Yönetim > Türler > Düzenle**'den değişir. Kapatılan alan yalnızca gizlenir, yazılmış bilgi silinmez.
+- **Günlük sırası:** Günü belirsiz kayıtların ay içindeki yerini bilgisayarda tutamağından sürükleyerek, telefonda oklarla değiştirirsin. Günü belli olanlar tarih sırasında kalır.
 - Balık öldüyse silme, kartındaki **Vefat etti** düğmesini kullan. Sebebi bir sağlık kaydına bağlayabilir, elle yazabilir ya da "Bilinmiyor" bırakabilirsin.
 - **Sağlık:** Kartta **Sağlık kaydı ekle**'ye bas. İyileşme tarihini girince balık yeniden "Sağlıklı" görünür.
 - **Aile:** Kartı olmayan balığın yalnızca adını yazabilirsin. Sonra adına basıp **Kart oluştur** ile kartını açarsın. Birden fazla eş eklenebilir; bağlantı iki kartta birden kurulur, birini çıkarınca yalnızca o bağlantı kalkar.

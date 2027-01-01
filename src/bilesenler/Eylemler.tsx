@@ -1,13 +1,15 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import { useLocation } from 'react-router'
+import { grupBitti } from '../alan/grup'
 import { ayrilisMetni, kartAdi, saglikKayitlari } from '../alan/kurallar'
 import { bugun } from '../alan/tarih'
-import type { Duyuru, FotoRef, Kart, Kayit, SaglikKaydi, Tablolar, Vefat } from '../alan/tipler'
+import type { Duyuru, FotoRef, Grup, Kart, Kayit, SaglikKaydi, Tablolar, Vefat } from '../alan/tipler'
 import type { FormluTablo } from '../alan/ogeler'
 import { useVeri } from '../veri/Baglam'
 import { useCalistir } from './Bildirim'
 import { Alan, Kutucuk, MetinGir, TarihGir } from './form'
 import { kartIdBul, kartKapat } from './gecis'
+import { GrupVefatPenceresi } from './Grup'
 import { KarsilamaPenceresi } from './Karsilama'
 import { Pencere } from './Pencere'
 import { SebepGir } from './Saglik'
@@ -16,6 +18,7 @@ type Silinen = { [T in FormluTablo]: { tablo: T; kayit: Tablolar[T] } }[FormluTa
 interface Eylem {
   sil(s: Silinen): void
   vefat(k: Kart): void
+  grupVefat(g: Grup): void
 }
 const Baglam = createContext<Eylem>(null!)
 /** Silme ve vefat pencerelerini açar. */
@@ -24,17 +27,20 @@ export const useEylem = () => useContext(Baglam)
 export function EylemSaglayici({ children }: { children: ReactNode }) {
   const [silinen, sil] = useState<Silinen | null>(null)
   const [olen, vefat] = useState<Kart | null>(null)
+  const [olenGrup, grupVefat] = useState<Grup | null>(null)
   // Geri tuşuyla sayfa değişirse pencere açık kalmaz.
   const { pathname } = useLocation()
   useEffect(() => {
     sil(null)
     vefat(null)
+    grupVefat(null)
   }, [pathname])
   return (
-    <Baglam value={{ sil, vefat }}>
+    <Baglam value={{ sil, vefat, grupVefat }}>
       {children}
-      {silinen && <SilPenceresi {...silinen} kapat={() => sil(null)} vefat={(k) => { sil(null); vefat(k) }} />}
+      {silinen && <SilPenceresi {...silinen} kapat={() => sil(null)} vefat={() => { sil(null); if (silinen.tablo === 'kartlar') vefat(silinen.kayit); else if (silinen.tablo === 'gruplar') grupVefat(silinen.kayit) }} />}
       {olen && <VefatPenceresi kart={olen} kapat={() => vefat(null)} />}
+      {olenGrup && <GrupVefatPenceresi grup={olenGrup} kapat={() => grupVefat(null)} />}
     </Baglam>
   )
 }
@@ -77,7 +83,7 @@ export function DuyuruAlanlari({ deger, otomatik, degis, giriste, giristeDegis, 
 
 const SIL_ADI = { kartlar: 'Kartı', gruplar: 'Grubu', bitkiler: 'Bitkiyi', gunluk: 'Günlük kaydını', duyurular: 'Duyuruyu' }
 
-function SilPenceresi({ tablo, kayit, kapat, vefat }: Silinen & { kapat: () => void; vefat: (k: Kart) => void }) {
+function SilPenceresi({ tablo, kayit, kapat, vefat }: Silinen & { kapat: () => void; vefat: () => void }) {
   const { v, i } = useVeri()
   const calistir = useCalistir()
   const konum = useLocation()
@@ -111,10 +117,10 @@ function SilPenceresi({ tablo, kayit, kapat, vefat }: Silinen & { kapat: () => v
         <p>
           {ad && <strong className="font-semibold">{ad}</strong>} {ad ? 'ç' : 'Ç'}öp kutusuna taşınacak. 30 gün içinde geri alabilirsin.
         </p>
-        {tablo === 'kartlar' && !kayit.vefat && (
+        {(tablo === 'kartlar' ? !kayit.vefat : tablo === 'gruplar' && !grupBitti(kayit)) && (
           <div className="grid justify-items-start gap-3 rounded-2xl bg-yuzey2 p-4">
-            <p>Balık öldüyse silmek yerine “Vefat etti”yi kullan. Kartı Anısına bölümünde kalır.</p>
-            <button type="button" className="dugme dugme-cizgi" onClick={() => vefat(kayit)}>Vefat etti</button>
+            <p>{tablo === 'gruplar' ? 'Gruptan ölen olduysa' : 'Balık öldüyse'} silmek yerine “Vefat etti”yi kullan. Kartı Anısına bölümünde kalır.</p>
+            <button type="button" className="dugme dugme-cizgi" onClick={vefat}>Vefat etti</button>
           </div>
         )}
         {(canli || tablo === 'bitkiler') && (

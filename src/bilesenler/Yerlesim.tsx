@@ -105,7 +105,7 @@ export function Yerlesim({ konum, children }: { konum: Location; children: React
         {children}
       </main>
 
-      <AltBilgi className={admin && !formda ? 'pb-36 lg:pb-28 min-[1400px]:pb-8' : uyeGorunumu ? 'pb-36 lg:pb-20' : 'pb-20 lg:pb-8'} />
+      <AltBilgi ust={uyeGorunumu ? 'gorunum' : admin && !formda ? 'ekle' : undefined} />
 
       {!formda && <YuklemeOnerisi />}
       {admin && !formda && <EkleDugmesi />}

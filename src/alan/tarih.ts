@@ -34,8 +34,11 @@ export const bugun = (): EsnekTarih => parcala(new Date(suAn())).tarih
 
 const iki = (n = 0) => String(n).padStart(2, '0')
 
-/** Sıralama için metin: bilinmeyen ay ve gün 00 olur. */
+/** Karşılaştırma için metin: bilinmeyen ay ve gün 00 olur. */
 export const tarihAnahtari = (t: EsnekTarih | undefined) => (t ? `${String(t.yil).padStart(4, '0')}-${iki(t.ay)}-${iki(t.gun)}` : '')
+
+/** Sıralama: günü bilinmeyen tarih ayın 1'i, ayı da bilinmeyen 1 Ocak sayılır. */
+export const siraAnahtari = (t: EsnekTarih | undefined) => (t ? tarihAnahtari(tamTarih(t)) : '')
 
 export const isodan = (iso: string): EsnekTarih => parcala(new Date(iso)).tarih
 

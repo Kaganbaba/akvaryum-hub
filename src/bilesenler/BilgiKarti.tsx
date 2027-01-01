@@ -1,10 +1,12 @@
 import { Feather, Image, ImagePlus, Images, Pencil, Trash2, Undo2, X } from 'lucide-react'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
-import { dosyaAdi, goster, olumKaydi, olumSebebi, tahminYaz, yasBilgisi } from '../alan/kurallar'
+import { grupBitti } from '../alan/grup'
+import { dosyaAdi, olumKaydi, olumSebebi, tahminYaz, yasBilgisi } from '../alan/kurallar'
 import { duzenleYolu, ogeAdi, ogeGorseli, type Oge } from '../alan/ogeler'
 import { isodan, tarihSaatYaz, tarihYaz } from '../alan/tarih'
-import { BITKI_DURUM, CINSIYET, EVRE, GELIS, HAT, HIZ, ISIK, KONUM, type FotoRef, type Kart, type SaglikKaydi } from '../alan/tipler'
+import { gorunen, hatAdi, turAyari } from '../alan/turAyari'
+import { BITKI_DURUM, CINSIYET, EVRE, GELIS, HIZ, ISIK, KONUM, type FotoRef, type Grup, type Kart, type SaglikKaydi } from '../alan/tipler'
 import { useOturum } from '../giris/Oturum'
 import { useVeri } from '../veri/Baglam'
 import { AileBolumu } from './Aile'
@@ -16,8 +18,10 @@ import { OzelTur } from './Etiketler'
 import { useEylem } from './Eylemler'
 import { Foto } from './Foto'
 import { FotoGecmisi, gecmisFotolari } from './FotoGecmisi'
+import { GrupBilgileri } from './Grup'
 import { kartKapat as kapat } from './gecis'
 import { SaglikBolumu, SaglikPenceresi } from './Saglik'
+import { YerBagi } from './Yer'
 import { useSimdi } from './Sure'
 
 export function BilgiKarti({ oge }: { oge: Oge }) {
@@ -40,6 +44,7 @@ export function BilgiKarti({ oge }: { oge: Oge }) {
   const ad = ogeAdi(oge, v)
   const kart = oge.tablo === 'kartlar' ? oge.kayit : undefined
   const tur = oge.tablo === 'bitkiler' ? undefined : v.turler.find((t) => t.id === oge.kayit.turId)?.ad
+  const gorunenKart = oge.tablo === 'bitkiler' ? undefined : gorunen<Kart | Grup>(oge.kayit, v.turler)
   const kapak = ogeGorseli(oge)
   const orijinal = kart?.gorsel ? kart.orijinal : undefined
   const galeri = [kapak, ...(kart?.galeri ?? [])].filter((f, n, l): f is FotoRef => !!f && l.findIndex((x) => x?.fotoId === f.fotoId) === n)
@@ -120,9 +125,9 @@ export function BilgiKarti({ oge }: { oge: Oge }) {
               <p className="mt-2 text-lg text-yazi2">
                 {kart?.vefat
                   ? yasamAraligi(tarihYaz(kart.gelisTarihi), tarihYaz(kart.vefat.tarih))
-                  : oge.tablo === 'bitkiler' ? oge.kayit.bilimselAd : [tur !== ad && tur, kart?.cesit !== ad && kart?.cesit].filter(Boolean).join(', ')}
+                  : oge.tablo === 'bitkiler' ? oge.kayit.bilimselAd : [tur !== ad && tur, gorunenKart?.cesit !== ad && gorunenKart?.cesit].filter(Boolean).join(', ')}
               </p>
-              {kart?.hat === 'ozel' && <p className="mt-2.5"><OzelTur /></p>}
+              {kart && gorunenKart?.hat === 'ozel' && <p className="mt-2.5"><OzelTur kart={kart} /></p>}
             </div>
             {orijinal && ana === kapak && (
               <button type="button" className="dugme dugme-cizgi" aria-pressed={orijinalde} onClick={() => setOrijinal(!orijinalde)}>
@@ -135,6 +140,7 @@ export function BilgiKarti({ oge }: { oge: Oge }) {
             <div className="flex flex-wrap gap-2.5 pb-8">
               <Link to={duzenleYolu(oge.tablo, oge.kayit.id)} className="dugme dugme-cizgi"><Pencil size={17} /> Düzenle</Link>
               {kart && !kart.vefat && <button type="button" className="dugme dugme-cizgi" onClick={() => eylem.vefat(kart)}><Feather size={17} /> Vefat etti</button>}
+              {oge.tablo === 'gruplar' && !grupBitti(oge.kayit) && <button type="button" className="dugme dugme-cizgi" onClick={() => eylem.grupVefat(oge.kayit)}><Feather size={17} /> Vefat etti</button>}
               {kart?.vefat && (
                 <button type="button" className="dugme dugme-cizgi" onClick={() => calistir(() => i.vefatiGeriAl(kart.id), 'Yaşayanlara geri alındı.')}>
                   <Undo2 size={17} /> Vefatı geri al
@@ -145,19 +151,7 @@ export function BilgiKarti({ oge }: { oge: Oge }) {
           )}
 
           {kart && <KartBilgileri kart={kart} tur={tur} />}
-          {oge.tablo === 'gruplar' && (
-            <Bolum baslik="Grup">
-              <Alanlar>
-                <Alan ad="Türü">{tur}</Alan>
-                <Alan ad="Adı">{oge.kayit.ad}</Alan>
-                <Alan ad="Adet">{goster(oge.kayit.adet)}</Alan>
-                <Alan ad="Evresi">{oge.kayit.evre && EVRE[oge.kayit.evre]}</Alan>
-                <Alan ad="Geliş tarihi">{tahminYaz(tarihYaz(oge.kayit.gelisTarihi), oge.kayit.gelisTarihi?.tahmini)}</Alan>
-                <Alan ad="Son sayım">{tarihYaz(oge.kayit.sonSayim)}</Alan>
-                <Alan ad="Not" genis>{oge.kayit.not}</Alan>
-              </Alanlar>
-            </Bolum>
-          )}
+          {oge.tablo === 'gruplar' && <GrupBilgileri grup={oge.kayit} />}
           {oge.tablo === 'bitkiler' && (
             <Bolum baslik="Bitki">
               <Alanlar>
@@ -193,6 +187,7 @@ function KartBilgileri({ kart, tur }: { kart: Kart; tur?: string }) {
   useSimdi() // Yaş, açık sayfada gün değişince yenilenir.
   const [kayit, setKayit] = useState<SaglikKaydi>()
   const [gecmisAcik, setGecmis] = useState(false)
+  const { alanlar, cesitAdi } = turAyari(v.turler.find((t) => t.id === kart.turId))
   const dogum = kart.gelis === 'dogum'
   const yas = yasBilgisi(kart)
   const sebep = olumKaydi(kart)
@@ -202,10 +197,10 @@ function KartBilgileri({ kart, tur }: { kart: Kart; tur?: string }) {
       <Bolum baslik="Kimlik">
         <Alanlar>
           <Alan ad="Türü">{tur}</Alan>
-          <Alan ad="Çeşidi">{kart.cesit}</Alan>
+          {alanlar.includes('cesit') && <Alan ad={cesitAdi}>{kart.cesit}</Alan>}
           <Alan ad="Adı">{kart.ad}</Alan>
-          <Alan ad="Cinsiyeti">{tahminYaz(kart.cinsiyet && CINSIYET[kart.cinsiyet.deger], kart.cinsiyet?.tahmini)}</Alan>
-          <Alan ad="Evresi">{kart.evre && EVRE[kart.evre]}</Alan>
+          {alanlar.includes('cinsiyet') && <Alan ad="Cinsiyeti">{tahminYaz(kart.cinsiyet && CINSIYET[kart.cinsiyet.deger], kart.cinsiyet?.tahmini)}</Alan>}
+          {alanlar.includes('evre') && <Alan ad="Evresi">{kart.evre && EVRE[kart.evre]}</Alan>}
           <Alan ad="Durumu">{kart.vefat ? 'Vefat etti' : 'Yaşıyor'}</Alan>
         </Alanlar>
       </Bolum>
@@ -213,17 +208,19 @@ function KartBilgileri({ kart, tur }: { kart: Kart; tur?: string }) {
         <Alanlar>
           <Alan ad="Nasıl geldi">{kart.gelis && GELIS[kart.gelis]}</Alan>
           <Alan ad={dogum ? 'Doğum tarihi' : 'Alınma tarihi'}>{tahminYaz(tarihYaz(kart.gelisTarihi), kart.gelisTarihi?.tahmini)}</Alan>
-          {!dogum && <Alan ad="Nereden alındı">{kart.nereden}</Alan>}
+          {!dogum && <Alan ad="Nereden alındı">{(kart.yerId || kart.nereden) && <YerBagi kayit={kart} />}</Alan>}
           <Alan ad={yas.ad}>{yas.deger}</Alan>
         </Alanlar>
       </Bolum>
-      <AileBolumu kart={kart} />
-      <Bolum baslik="Özellikler">
-        <Alanlar>
-          <Alan ad="Renk ve desen">{kart.renkDesen}</Alan>
-          <Alan ad="Hat türü">{kart.hat && HAT[kart.hat]}</Alan>
-        </Alanlar>
-      </Bolum>
+      {alanlar.includes('aile') && <AileBolumu kart={kart} />}
+      {(alanlar.includes('renkDesen') || alanlar.includes('hat')) && (
+        <Bolum baslik="Özellikler">
+          <Alanlar>
+            {alanlar.includes('renkDesen') && <Alan ad="Renk ve desen">{kart.renkDesen}</Alan>}
+            {alanlar.includes('hat') && <Alan ad="Hat türü">{hatAdi(v.turler, kart)}</Alan>}
+          </Alanlar>
+        </Bolum>
+      )}
       <SaglikBolumu kart={kart} ac={setKayit} />
       <Bolum baslik="Fotoğraf geçmişi">
         {fotolar || admin ? (

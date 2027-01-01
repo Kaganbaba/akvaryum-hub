@@ -8,7 +8,7 @@ const ayar = readFileSync('src/ayarlar/firebase.ts', 'utf8')
 const al = (ad) => ayar.match(new RegExp(`${ad}: '([^']+)'`))[1]
 const KOK = `projects/${al('projectId')}/databases/(default)/documents`
 const FS = `https://firestore.googleapis.com/v1/${KOK}`
-const TABLOLAR = ['turler', 'kartlar', 'gruplar', 'bitkiler', 'gunluk', 'duyurular', 'olaylar', 'ayarlar', 'fotolar', 'onizlemeler', 'buyukler', 'durum', 'izinliler', 'baska-bir-sey']
+const TABLOLAR = ['turler', 'kartlar', 'gruplar', 'bitkiler', 'gunluk', 'duyurular', 'olaylar', 'ayarlar', 'fotolar', 'yerler', 'onizlemeler', 'buyukler', 'durum', 'izinliler', 'baska-bir-sey']
 const KIMLIK = 'kural-denemesi'
 const s = (stringValue) => ({ stringValue })
 

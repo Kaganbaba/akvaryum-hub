@@ -1,11 +1,14 @@
-import { ArrowDown, ArrowLeft, ArrowUp, ChevronRight, Download, Plus, Search, Undo2, Upload } from 'lucide-react'
+import { ArrowDown, ArrowUp, ChevronRight, Download, Plus, Search, Undo2, Upload, X } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { Link, Route, Routes, useParams } from 'react-router'
 import { kisiAdi, yeniRenk } from '../../alan/kisi'
 import { ALAN_SINIRI, alanYaz, cogulYap, copKalanGun, goster, kucuk, kullanilanAlan, toplamCanli, turkceSirala, turSayisi } from '../../alan/kurallar'
+import { grupSayisi, kayipSayisi } from '../../alan/grup'
+import { gunlukSirasi } from '../../alan/gunluk'
 import { ekleYolu, ogeAdi, ogeGorseli, type FormluTablo, type Oge } from '../../alan/ogeler'
-import { bugun, denBeri, isodan, tarihAnahtari, tarihSaatYaz, tarihYaz, type EsnekTarih } from '../../alan/tarih'
-import { GUNLUK_TURU, yeniKayit, type FotoRef, type Kayit, type Olay, type SiteAyarlari, type TabloAdi, type Tur, type Veri } from '../../alan/tipler'
+import { bugun, denBeri, isodan, siraAnahtari, tarihAnahtari, tarihSaatYaz, tarihYaz, type EsnekTarih } from '../../alan/tarih'
+import { TUR_ALANLARI, turAyari } from '../../alan/turAyari'
+import { GUNLUK_TURU, yeniId, yeniKayit, type FotoRef, type HatSecenegi, type Kayit, type Olay, type SiteAyarlari, type TabloAdi, type Tur, type TurAlani, type Veri } from '../../alan/tipler'
 import { SITE } from '../../ayarlar/site'
 import { giris } from '../../baglanti'
 import { useCalistir } from '../../bilesenler/Bildirim'
@@ -23,20 +26,10 @@ import { useVeri } from '../../veri/Baglam'
 import { EN_FAZLA, kucult } from '../../veri/fotoIsle'
 import { yedekCoz, yedekOlustur, yedekYukle, type CozulmusYedek } from '../../veri/yedek'
 import { duyuruSirasi } from '../Duyurular'
+import { bekleyenYerler } from '../../alan/yer'
 import { FormSayfasi } from './FormSayfasi'
-
-function Sayfa({ baslik, sag, children }: { baslik: string; sag?: ReactNode; children: ReactNode }) {
-  return (
-    <div className="kap pt-6 sm:pt-10">
-      <Link to="/yonetim" className="mb-4 -ml-2 inline-flex min-h-11 items-center gap-2 px-2 text-yazi2 hover:text-yazi"><ArrowLeft size={18} /> Yönetim</Link>
-      <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
-        <h1 className="baslik-1">{baslik}</h1>
-        {sag}
-      </div>
-      {children}
-    </div>
-  )
-}
+import { Sayfa } from './Sayfa'
+import { Yerler } from './Yerler'
 
 const LISTELER: { yol: string; tablo: FormluTablo; ad: string }[] = [
   { yol: 'kartlar', tablo: 'kartlar', ad: 'Kartlar' },
@@ -49,9 +42,11 @@ const LISTELER: { yol: string; tablo: FormluTablo; ad: string }[] = [
 function Ozet() {
   const { v, ham } = useVeri()
   const cop = copListesi(ham).length
+  const soru = bekleyenYerler(v).length
   const satirlar: [string, string, string][] = [
     ...LISTELER.map((l): [string, string, string] => [`liste/${l.yol}`, l.ad, `${v[l.tablo].length} kayıt`]),
     ['turler', 'Türler', `${v.turler.length} tür`],
+    ['yerler', 'Yerler', `${v.yerler.length} yer${soru ? `, ${soru} eski yazı onayını bekliyor` : ''}`],
     ['ana-sayfa', 'Ana Sayfa', 'Kapak, hikâye, alt bilgi ve fotoğraf indirme'],
     ['kullanicilar', 'Kullanıcılar', 'Kişi ekle, çıkar ve rol ver'],
     ['cop', 'Çöp kutusu', cop ? `${cop} kayıt` : 'Boş'],
@@ -85,7 +80,7 @@ function satirBilgisi(tablo: TabloAdi, k: Kayit, v: Veri): { ad: string; alt: st
   if (tablo === 'kartlar' || tablo === 'gruplar' || tablo === 'bitkiler') {
     const o = { tablo, kayit: k } as Oge
     const tur = o.tablo === 'bitkiler' ? 'Bitki' : (v.turler.find((t) => t.id === o.kayit.turId)?.ad ?? '-')
-    const ek = o.tablo === 'kartlar' && o.kayit.vefat ? ', vefat etti' : o.tablo === 'gruplar' ? `, ${goster(o.kayit.adet)} adet` : ''
+    const ek = o.tablo === 'kartlar' && o.kayit.vefat ? ', vefat etti' : o.tablo === 'gruplar' ? `, ${goster(grupSayisi(o.kayit))} adet${kayipSayisi(o.kayit) ? `, ${kayipSayisi(o.kayit)} kayıp` : ''}` : ''
     return { ad: ogeAdi(o, v), alt: tur + ek, foto: ogeGorseli(o), gorselli: true }
   }
   const x = k as Partial<{ tur: keyof typeof GUNLUK_TURU; tarih: EsnekTarih; metin: string; baslik: string; kapak: FotoRef; ad: string; fotolar: FotoRef[] }>
@@ -119,7 +114,7 @@ function Liste() {
   const { tablo, ad } = l
   const kartli = ana && ['kartlar', 'gruplar', 'bitkiler'].includes(tablo)
   const hepsi: Kayit[] =
-    tablo === 'gunluk' ? [...v.gunluk].sort((a, b) => tarihAnahtari(b.tarih).localeCompare(tarihAnahtari(a.tarih)))
+    tablo === 'gunluk' ? gunlukSirasi(v.gunluk)
       : tablo === 'duyurular' ? duyuruSirasi(v.duyurular)
         : [...(v[tablo] as Kayit[])].sort((a, b) => turkceSirala(satirBilgisi(tablo, a, v).ad, satirBilgisi(tablo, b, v).ad))
   if (kartli && sira !== 'ad') hepsi.sort((a, b) => (sira === 'yeni' ? -1 : 1) * (a.olusturma ?? '').localeCompare(b.olusturma ?? ''))
@@ -152,6 +147,43 @@ function Liste() {
   )
 }
 
+/** Türün formda ve kartta göstereceği alanlar. */
+function TurAlanlari({ tur, degis }: { tur: Tur; degis: (p: Partial<Tur>) => void }) {
+  const { ham } = useVeri()
+  const calistir = useCalistir()
+  const { alanlar } = turAyari(tur)
+  const hatlar = tur.hatlar ?? []
+  const koy = (h: HatSecenegi) => degis({ hatlar: hatlar.map((x) => (x.id === h.id ? h : x)) })
+  const cikar = (h: HatSecenegi) => calistir(async () => {
+    const sayi = [...ham.kartlar, ...ham.gruplar].filter((k) => k.turId === tur.id && k.hat === h.id).length
+    if (sayi) throw new Error(`“${h.ad}” ${sayi} kartta seçili (çöp kutusu dahil). Önce o kartlarda değiştir.`)
+    degis({ hatlar: hatlar.filter((x) => x.id !== h.id) })
+  })
+  return (
+    <>
+      <Alan etiket="Görünecek alanlar" ipucu="Kapattığın alan formda ve kartta görünmez, yazılmış bilgi silinmez." grup>
+        <div className="grid sm:grid-cols-2">
+          {(Object.entries(TUR_ALANLARI) as [TurAlani, string][]).map(([a, ad]) => (
+            <Kutucuk key={a} etiket={ad} deger={alanlar.includes(a)} degis={(acik) => degis({ alanlar: acik ? [...alanlar, a] : alanlar.filter((x) => x !== a) })} />
+          ))}
+        </div>
+      </Alan>
+      {alanlar.includes('cesit') && <Alan etiket="“Çeşidi” alanının adı" ipucu="Örneğin karideste “Renk”."><MetinGir deger={tur.cesitAdi} degis={(cesitAdi) => degis({ cesitAdi })} placeholder={TUR_ALANLARI.cesit} maxLength={30} /></Alan>}
+      {alanlar.includes('hat') && (
+        <Alan etiket="Hat türü seçenekleri" grup>
+          {hatlar.map((h, n) => (
+            <div key={h.id} className="flex items-center gap-1">
+              <MetinGir aria-label={`${n + 1}. seçenek`} deger={h.ad} degis={(ad) => koy({ ...h, ad: ad ?? '' })} maxLength={30} />
+              <button type="button" className="simge-dugme shrink-0" aria-label={`${h.ad || `${n + 1}. seçenek`}: kaldır`} onClick={() => cikar(h)}><X size={18} /></button>
+            </div>
+          ))}
+          <button type="button" className="dugme dugme-cizgi w-fit" onClick={() => degis({ hatlar: [...hatlar, { id: yeniId(), ad: '' }] })}><Plus size={18} /> Seçenek ekle</button>
+        </Alan>
+      )}
+    </>
+  )
+}
+
 function Turler() {
   const { v, ham, i } = useVeri()
   const calistir = useCalistir()
@@ -170,18 +202,23 @@ function Turler() {
     const tamam = await calistir(async () => {
       if (!ad) throw new Error('Türün adını yazmalısın.')
       if (v.turler.some((x) => x.id !== t.id && kucuk(x.ad) === kucuk(ad))) throw new Error('Bu tür zaten var.')
-      await i.kaydet('turler', { ...t, ad, cogul: t.cogul.trim() || cogulYap(ad) })
+      const hatlar = (t.hatlar ?? []).map((h) => ({ ...h, ad: h.ad.trim() })).filter((h) => h.ad)
+      const silinenHat = turAyari(v.turler.find((x) => x.id === t.id)).hatlar.find((h) => !hatlar.some((y) => y.id === h.id) && [...ham.kartlar, ...ham.gruplar].some((k) => k.turId === t.id && k.hat === h.id))
+      if (silinenHat) throw new Error(`“${silinenHat.ad}” bazı kartlarda seçili, adı boş bırakılamaz.`)
+      if (new Set(hatlar.map((h) => kucuk(h.ad))).size < hatlar.length) throw new Error('Aynı hat türü iki kez yazılmış.')
+      if (t.alanlar?.includes('hat') && !hatlar.length) throw new Error('Hat türü için en az bir seçenek yazmalısın.')
+      await i.kaydet('turler', { ...t, ad, cogul: t.cogul.trim() || cogulYap(ad), cesitAdi: t.cesitAdi?.trim() || undefined, hatlar })
     }, 'Kaydedildi.')
     if (tamam) setDuzenlenen(null)
   }
   return (
-    <Sayfa baslik="Türler" sag={<button type="button" className="dugme dugme-ana" onClick={() => setDuzenlenen({ ...yeniKayit(), ad: '', cogul: '', sira: Math.max(-1, ...turler.map((t) => t.sira)) + 1 })}><Plus size={18} /> Tür ekle</button>}>
+    <Sayfa baslik="Türler" sag={<button type="button" className="dugme dugme-ana" onClick={() => setDuzenlenen({ ...yeniKayit(), ad: '', cogul: '', sira: Math.max(-1, ...turler.map((t) => t.sira)) + 1, alanlar: ['cesit', 'cinsiyet', 'evre', 'renkDesen'], hatlar: [] })}><Plus size={18} /> Tür ekle</button>}>
       <ul className="border-b border-cizgi">
         {turler.map((t, n) => (
           <Satir key={t.id} tablo="turler" kayit={t} alt={`Sayı: ${goster(turSayisi(v, t.id))}`}>
             <button type="button" className="simge-dugme disabled:opacity-30" aria-label={`${t.ad}: yukarı taşı`} disabled={!n} onClick={() => tasi(n, -1)}><ArrowUp size={18} /></button>
             <button type="button" className="simge-dugme disabled:opacity-30" aria-label={`${t.ad}: aşağı taşı`} disabled={n === turler.length - 1} onClick={() => tasi(n, 1)}><ArrowDown size={18} /></button>
-            <button type="button" className="min-h-11 min-w-11 px-3 font-semibold text-vurgu" onClick={() => setDuzenlenen(t)}>Düzenle</button>
+            <button type="button" className="min-h-11 min-w-11 px-3 font-semibold text-vurgu" onClick={() => setDuzenlenen({ ...t, ...turAyari(t) })}>Düzenle</button>
             <button
               type="button"
               className="min-h-11 min-w-11 px-3 font-semibold text-tehlike"
@@ -198,6 +235,7 @@ function Turler() {
           <form className="grid gap-5" onSubmit={(e) => { e.preventDefault(); void kaydet() }}>
             <Alan etiket="Adı"><MetinGir deger={duzenlenen.ad} degis={(ad) => setDuzenlenen({ ...duzenlenen, ad: ad ?? '' })} /></Alan>
             <Alan etiket="Çoğulu" ipucu="Boş bırakırsan kendiliğinden yazılır."><MetinGir deger={duzenlenen.cogul} degis={(c) => setDuzenlenen({ ...duzenlenen, cogul: c ?? '' })} placeholder={duzenlenen.ad && cogulYap(duzenlenen.ad)} /></Alan>
+            <TurAlanlari tur={duzenlenen} degis={(p) => setDuzenlenen((t) => t && { ...t, ...p })} />
             <button className="dugme dugme-ana justify-self-end">Kaydet</button>
           </form>
         </Pencere>
@@ -218,7 +256,7 @@ function AnaSayfaAyari() {
   const [kurulus, setKurulus] = useState(a?.kurulus)
   const koy = (p: Partial<SiteAyarlari>, mesaj = 'Kaydedildi.') => calistir(() => i.kaydet('ayarlar', { ...(a ?? { ...yeniKayit(), id: 'site' }), ...p }), mesaj)
   const kapakTuru = a?.kapakTuru ?? 'cizim'
-  const olaylar = [...v.olaylar].sort((x, y) => tarihAnahtari(x.tarih).localeCompare(tarihAnahtari(y.tarih)))
+  const olaylar = [...v.olaylar].sort((x, y) => siraAnahtari(x.tarih).localeCompare(siraAnahtari(y.tarih)))
   return (
     <Sayfa baslik="Ana Sayfa">
       <FormBolumu baslik="Kapak" aciklama="Balık çizimi hep durur. Fotoğrafına yalnızca sen seçersen geçilir.">
@@ -347,7 +385,7 @@ function Kullanicilar() {
   )
 }
 
-const COP_ADI: Partial<Record<TabloAdi, string>> = { kartlar: 'Kart', gruplar: 'Grup', bitkiler: 'Bitki', gunluk: 'Günlük', duyurular: 'Duyuru', olaylar: 'Önemli tarih', turler: 'Tür' }
+const COP_ADI: Partial<Record<TabloAdi, string>> = { kartlar: 'Kart', gruplar: 'Grup', bitkiler: 'Bitki', gunluk: 'Günlük', duyurular: 'Duyuru', olaylar: 'Önemli tarih', turler: 'Tür', yerler: 'Yer' }
 const copListesi = (ham: Veri) =>
   (Object.keys(COP_ADI) as TabloAdi[]).flatMap((tablo) => (ham[tablo] as Kayit[]).filter((k) => k.silindi).map((kayit) => ({ tablo, kayit }))).sort((a, b) => b.kayit.silindi!.localeCompare(a.kayit.silindi!))
 
@@ -448,6 +486,7 @@ export const Yonetim = () => (
     <Route path="ekle/:ad" element={<FormSayfasi />} />
     <Route path="duzenle/:ad/:id" element={<FormSayfasi />} />
     <Route path="turler" element={<Turler />} />
+    <Route path="yerler" element={<Yerler />} />
     <Route path="ana-sayfa" element={<AnaSayfaAyari />} />
     <Route path="kullanicilar" element={<Kullanicilar />} />
     <Route path="cop" element={<CopKutusu />} />

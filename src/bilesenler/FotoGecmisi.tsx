@@ -1,7 +1,7 @@
 import { Info, Pencil } from 'lucide-react'
 import { useId, useState } from 'react'
 import { dosyaAdi, goster, kartAdi, tahminYaz } from '../alan/kurallar'
-import { isodan, tarihAnahtari, tarihSaatYaz, tarihYaz } from '../alan/tarih'
+import { isodan, siraAnahtari, tarihSaatYaz, tarihYaz } from '../alan/tarih'
 import type { FotoRef, Kart, Veri } from '../alan/tipler'
 import { useOturum } from '../giris/Oturum'
 import { useVeri } from '../veri/Baglam'
@@ -20,7 +20,7 @@ interface Kare {
 
 /** Gerçek çekimler, yeniden eskiye. */
 export function gecmisFotolari(kart: Kart, v: Veri): Kare[] {
-  const sira = ({ f, yukleme }: Kare) => tarihAnahtari(f.tarih ?? (yukleme ? isodan(yukleme) : undefined))
+  const sira = ({ f, yukleme }: Kare) => siraAnahtari(f.tarih ?? (yukleme ? isodan(yukleme) : undefined))
   return [kart.orijinal, ...(kart.galeri ?? [])]
     .flatMap((f) => (f ? { f, yukleme: v.fotolar.find((x) => x.id === f.fotoId)?.olusturma } : []))
     .sort((a, b) => sira(b).localeCompare(sira(a)) || (b.yukleme ?? '').localeCompare(a.yukleme ?? ''))

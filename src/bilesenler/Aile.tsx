@@ -1,6 +1,7 @@
 import { Plus, X } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { ebeveynAlani, esAdListesi, esIdleri, kartAdi, turkceSirala, yavrulari } from '../alan/kurallar'
+import { alanVar } from '../alan/turAyari'
 import { yeniId, type DisBalik, type Kart, type Tahminli } from '../alan/tipler'
 import { useOturum } from '../giris/Oturum'
 import { useVeri } from '../veri/Baglam'
@@ -162,6 +163,7 @@ export const EsGir = ({ uygun, ...p }: ListeGirdisi & { uygun: (k: Kart) => bool
 
 export function YavruGir({ kart, esler, ...p }: ListeGirdisi & { kart: Kart; esler: string[] }) {
   const alan = ebeveynAlani(kart)
+  const cinsiyetli = alanVar(useVeri().v.turler, kart.turId, 'cinsiyet')
   return (
     <ListeGir
       {...p}
@@ -170,7 +172,7 @@ export function YavruGir({ kart, esler, ...p }: ListeGirdisi & { kart: Kart; esl
       cikar="yavrulardan çıkar"
       // Başka bir annesi ya da babası yazılı olan balık listede çıkmaz ki üstüne yazılmasın.
       uygun={(k) => !!alan && k.id !== kart.id && k.turId === kart.turId && !k[alan] && ![kart.anneId?.deger, kart.babaId?.deger, ...esler].includes(k.id)}
-      not={!alan && 'Kartı olan bir yavru seçmek için önce yukarıdan cinsiyetini seç.'}
+      not={!alan && (cinsiyetli ? 'Kartı olan bir yavru seçmek için önce yukarıdan cinsiyetini seç.' : 'Kartı olan yavruyu, onun kartındaki Annesi ya da Babası alanından bağla.')}
     />
   )
 }

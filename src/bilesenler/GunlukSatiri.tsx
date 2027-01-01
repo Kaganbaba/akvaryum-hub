@@ -1,4 +1,5 @@
 import { Baby, Droplets, Feather, Fish, HeartPulse, Leaf, Mountain, NotebookPen, Paintbrush, Plug, type LucideIcon } from 'lucide-react'
+import type { ReactNode } from 'react'
 import { dosyaAdi, kartAdi } from '../alan/kurallar'
 import { tarihYaz } from '../alan/tarih'
 import { GUNLUK_TURU, type GunlukKaydi, type GunlukTuru } from '../alan/tipler'
@@ -22,15 +23,16 @@ export const GUNLUK_SIMGE: Record<GunlukTuru, { Simge: LucideIcon; renk: string 
   not: { Simge: NotebookPen, renk: '#a8bdd3' },
 }
 
-export function GunlukSatiri({ kayit, kisa }: { kayit: GunlukKaydi; kisa?: boolean }) {
+/** `tasi`: günü belirsiz kaydın yerini değiştiren düğmeler. */
+export function GunlukSatiri({ kayit, kisa, tasi, ...li }: { kayit: GunlukKaydi; kisa?: boolean; tasi?: ReactNode } & React.ComponentProps<'li'>) {
   const { v } = useVeri()
   const { admin } = useOturum()
   const buyut = useBuyut()
   const { Simge, renk } = GUNLUK_SIMGE[kayit.tur]
   const ad = GUNLUK_TURU[kayit.tur]
-  const kartlar = v.kartlar.filter((k) => kayit.kartIds?.includes(k.id))
+  const kartlar = [...v.kartlar, ...v.gruplar].filter((k) => kayit.kartIds?.includes(k.id))
   return (
-    <li className="grid grid-cols-[2.75rem_1fr] gap-4 border-t border-cizgi py-5">
+    <li {...li} className="gunluk-satiri grid grid-cols-[2.75rem_1fr] gap-4 border-t border-cizgi py-5">
       <span className="grid size-11 place-items-center rounded-xl" style={{ color: renk, background: `color-mix(in srgb, ${renk} 15%, transparent)` }}>
         <Simge size={21} strokeWidth={1.75} aria-hidden="true" />
       </span>
@@ -40,7 +42,7 @@ export function GunlukSatiri({ kayit, kisa }: { kayit: GunlukKaydi; kisa?: boole
             <h3 className="font-metin! text-lg font-semibold! tracking-normal!">{ad}{kayit.litre !== undefined && `, ${kayit.litre} litre`}</h3>
             <p className="text-yazi2"><Sure tarih={kayit.tarih} /></p>
           </div>
-          {admin && !kisa && <span className="-mt-1.5 flex shrink-0"><DuzenleSil tablo="gunluk" kayit={kayit} ad={ad} /></span>}
+          {admin && !kisa && <span className="-mt-1.5 flex shrink-0">{tasi}<DuzenleSil tablo="gunluk" kayit={kayit} ad={ad} /></span>}
         </div>
         {kayit.metin && <p className={`mt-1 max-w-prose whitespace-pre-line ${kisa ? 'line-clamp-2' : ''}`}>{kayit.metin}</p>}
         {!kisa && kartlar.length > 0 && (
@@ -68,6 +70,3 @@ export function GunlukSatiri({ kayit, kisa }: { kayit: GunlukKaydi; kisa?: boole
     </li>
   )
 }
-
-export const sonGunluk = (l: GunlukKaydi[], anahtar: (g: GunlukKaydi) => string) =>
-  [...l].sort((a, b) => anahtar(b).localeCompare(anahtar(a)) || b.olusturma.localeCompare(a.olusturma))

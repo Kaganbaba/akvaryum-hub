@@ -1,6 +1,8 @@
 import { aralikYaz, belirsiz, bugun, gunFarki, gunOnceYaz, isodan, kesinOnce, tarihYaz, type EsnekTarih } from './tarih'
+import { grupSayisi } from './grup'
 import { simdi as suAn } from './saat'
-import type { Degisiklik, DisBalik, FotoRef, Grup, GunlukKaydi, Kart, Kayit, SaglikKaydi, SiteAyarlari, TabloAdi, Tur, Veri } from './tipler'
+import { alanVar, gorunen } from './turAyari'
+import type { Degisiklik, DisBalik, FotoRef, Grup, GunlukKaydi, Kart, Kayip, Kayit, SaglikKaydi, SiteAyarlari, TabloAdi, Tur, Veri } from './tipler'
 import { CINSIYET } from './tipler'
 
 export const kucuk = (s: string) => s.toLocaleLowerCase('tr')
@@ -53,16 +55,16 @@ export function etkinVeri(v: Veri): Veri {
 }
 
 export const kartAdi = (k: Kart | Grup, turler: Tur[]) =>
-  k.ad || ('cesit' in k && k.cesit) || turler.find((t) => t.id === k.turId)?.ad || 'Adsız'
+  k.ad || (alanVar(turler, k.turId, 'cesit') && k.cesit) || turler.find((t) => t.id === k.turId)?.ad || 'Adsız'
 
 // ---- Sayım ----
 
 /** Yaşayan tekli kartlar + gruplardaki adetler. Hiç sayı girilmediyse undefined, yani "-". */
 export function turSayisi(v: Veri, turId: string): number | undefined {
   const kartlar = v.kartlar.filter((k) => k.turId === turId && !k.silindi)
-  const adetler = v.gruplar.filter((g) => g.turId === turId && !g.silindi && g.adet !== undefined)
+  const adetler = v.gruplar.filter((g) => g.turId === turId && !g.silindi).map(grupSayisi).filter((s) => s !== undefined)
   if (!kartlar.length && !adetler.length) return undefined
-  return kartlar.filter((k) => !k.vefat).length + adetler.reduce((t, g) => t + g.adet!, 0)
+  return kartlar.filter((k) => !k.vefat).length + adetler.reduce((a, b) => a + b, 0)
 }
 
 export function toplamCanli(v: Veri): number | undefined {
@@ -81,11 +83,11 @@ export interface YetiskinOzeti {
 /** Ana Sayfa'daki lepistes kutusu: evresi boş olan yetişkin sayılır. */
 export function yetiskinOzeti(v: Veri, turId: string): YetiskinOzeti {
   if (turSayisi(v, turId) === undefined) return {}
-  const kartlar = v.kartlar.filter((k) => k.turId === turId && !k.silindi && !k.vefat)
-  const gruplar = v.gruplar.filter((g) => g.turId === turId && !g.silindi)
+  const kartlar = v.kartlar.filter((k) => k.turId === turId && !k.silindi && !k.vefat).map((k) => gorunen(k, v.turler))
+  const gruplar = v.gruplar.filter((g) => g.turId === turId && !g.silindi).map((g) => gorunen(g, v.turler))
   const evre = (e: string) =>
     kartlar.filter((k) => (k.evre ?? 'yetiskin') === e).length +
-    gruplar.filter((g) => (g.evre ?? 'yetiskin') === e).reduce((t, g) => t + (g.adet ?? 0), 0)
+    gruplar.filter((g) => (g.evre ?? 'yetiskin') === e).reduce((t, g) => t + (grupSayisi(g) ?? 0), 0)
   const cins = (c: string) => kartlar.filter((k) => (k.evre ?? 'yetiskin') === 'yetiskin' && k.cinsiyet?.deger === c).length
   return { yetiskin: evre('yetiskin'), genc: evre('genc'), yavru: evre('yavru'), erkek: cins('erkek'), disi: cins('disi') }
 }
@@ -245,10 +247,15 @@ export function olumMetni(k: Kart, turler: Tur[]) {
   return `${kartAdi(k, turler)} vefat etti. Sebep: ${olumSebebi(k)}.`
 }
 
+/** "Neon Kardinal vefat etti (1 adet)." Sebep bilinmiyorsa yazılmaz. */
+export const grupOlumMetni = (g: Grup, k: Kayip, turler: Tur[]) =>
+  `${kartAdi(g, turler)} vefat etti (${k.adet} adet).${k.sebep?.deger.trim() ? ` Sebep: ${tahminYaz(k.sebep.deger.trim(), k.sebep.tahmini)}.` : ''}`
+
 const buyukBasla = (s: string) => s.charAt(0).toLocaleUpperCase('tr') + s.slice(1)
 
 /** "Yılan derisi desenli bir erkek lepistes." Boş alanlar cümleye girmez. */
-export function tanim(k: Kart, turler: Tur[]) {
+export function tanim(kart: Kart, turler: Tur[]) {
+  const k = gorunen(kart, turler)
   const tur = kucuk(turler.find((t) => t.id === k.turId)?.ad ?? 'canlı')
   const isim = [k.evre === 'yavru' && 'yavru', k.cinsiyet && kucuk(CINSIYET[k.cinsiyet.deger]), tur].filter(Boolean).join(' ')
   const renk = k.renkDesen?.trim().replace(/[.\s]+$/, '')
@@ -258,7 +265,7 @@ export function tanim(k: Kart, turler: Tur[]) {
 }
 
 export function katilimMetni(k: Kart, turler: Tur[]) {
-  const ad = k.ad || k.cesit
+  const ad = k.ad || gorunen(k, turler).cesit
   const tur = kucuk(turler.find((t) => t.id === k.turId)?.ad ?? 'canlı')
   return {
     baslik: ad ? `Akvaryuma yeni bir üye katıldı: ${ad}` : `Akvaryuma yeni bir ${tur} katıldı`,
@@ -268,8 +275,10 @@ export function katilimMetni(k: Kart, turler: Tur[]) {
 
 export function grupMetni(g: Grup, turler: Tur[]) {
   const tur = kucuk(turler.find((t) => t.id === g.turId)?.ad ?? 'canlı')
-  const kim = g.adet ? `${g.adet} ${tur}` : `yeni ${tur}`
-  return { baslik: g.ad ? `Akvaryuma yeni bir grup katıldı: ${g.ad}` : `Akvaryuma ${kim} katıldı`, metin: g.ad ? `${buyukBasla(kim)}.` : '' }
+  const adet = grupSayisi(g)
+  const ad = g.ad || gorunen(g, turler).cesit
+  const kim = adet ? `${adet} ${tur}` : `yeni ${tur}`
+  return { baslik: ad ? `Akvaryuma yeni bir grup katıldı: ${ad}` : `Akvaryuma ${kim} katıldı`, metin: ad ? `${buyukBasla(kim)}.` : '' }
 }
 
 export const ayrilisMetni = (ad: string) => ({ baslik: `Akvaryumdan ayrıldı: ${ad}`, metin: `${ad} artık akvaryumda değil.` })
@@ -310,7 +319,14 @@ export const copKalanGun = (silindi: string, simdi = suAn()) =>
 /** Kaydı tamamen siler ve ona giden bağlantıları temizler. */
 export function kaliciSilme(v: Veri, tablo: TabloAdi, id: string): Degisiklik[] {
   const d: Degisiklik[] = [{ tablo, sil: id } as Degisiklik]
-  if (tablo !== 'kartlar') return d
+  if (tablo === 'yerler') {
+    // Bağlı kayıt kalmışsa yerin adı onlarda düz yazı olarak durur.
+    const nereden = v.yerler.find((y) => y.id === id)?.ad
+    for (const k of v.kartlar) if (k.yerId === id) d.push({ tablo: 'kartlar', koy: { ...k, yerId: undefined, nereden } })
+    for (const g of v.gruplar)
+      if (g.alimlar?.some((a) => a.yerId === id)) d.push({ tablo: 'gruplar', koy: { ...g, alimlar: g.alimlar.map((a) => (a.yerId === id ? { ...a, yerId: undefined, nereden } : a)) } })
+  }
+  if (tablo !== 'kartlar' && tablo !== 'gruplar') return d
   for (const k of v.kartlar) {
     if (k.id === id || ![...esIdleri(k), k.anneId?.deger, k.babaId?.deger].includes(id)) continue
     d.push({
@@ -324,7 +340,7 @@ export function kaliciSilme(v: Veri, tablo: TabloAdi, id: string): Degisiklik[] 
   }
   for (const g of v.gunluk)
     if (g.kartIds?.includes(id) || g.olumKartId === id)
-      d.push({ tablo: 'gunluk', koy: { ...g, kartIds: g.kartIds?.filter((x) => x !== id), olumKartId: g.olumKartId === id ? undefined : g.olumKartId } })
+      d.push({ tablo: 'gunluk', koy: { ...g, kartIds: g.kartIds?.filter((x) => x !== id), ...(g.olumKartId === id && { olumKartId: undefined, kayipId: undefined }) } })
   for (const y of v.duyurular) if (y.kartId === id) d.push({ tablo: 'duyurular', koy: { ...y, kartId: undefined } })
   return d
 }

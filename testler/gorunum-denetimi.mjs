@@ -13,13 +13,18 @@ const BUGUN = { yil: t.getFullYear(), ay: t.getMonth() + 1, gun: t.getDate() }
 const VERI = {
   fotolar: { a: b64(foto.kart), b: b64(foto.genis), c: b64(foto.orijinal), acik: b64(foto.acik) },
   kartlar: [
-    { id: 'k1', turId: 'lepistes', ad: 'Çok Uzun İsimli Gökkuşağı Balığı', cesit: 'Elektro Blue', cinsiyet: { deger: 'erkek', tahmini: true }, evre: 'yetiskin', gelis: 'alinma', gelisTarihi: { yil: 2026, ay: 5, tahmini: true }, esIds: ['k2', 'k5'], esAdlari: [{ id: 'x9', ad: 'Gökçe' }], yildiz: true, renkDesen: 'Yılan derisi desenli', saglik: [{ tarih: { yil: 2026, ay: 8, gun: 2 }, metin: 'Kuyruğunda küçük bir yırtık vardı, iyileşti.' }], gorsel: { fotoId: 'a', yapayZeka: true }, orijinal: { fotoId: 'c', tarih: { yil: 2026, ay: 5, gun: 12 } }, galeri: [{ fotoId: 'b', tarih: { yil: 2026, ay: 9 } }] },
-    { id: 'k2', turId: 'lepistes', ad: 'Ayla', cinsiyet: { deger: 'disi' }, hat: 'ozel', esId: 'k1', gelisTarihi: BUGUN, gorsel: { fotoId: 'b' }, hastaliklar: [{ id: 's1', baslik: 'Beyaz benek', suruyor: true, baslangic: BUGUN, belirtiler: 'Küçük beyaz noktalar', tedaviBilinmiyor: true, fotolar: [{ fotoId: 'c' }] }, { id: 's2', baslik: 'Kuyruk erimesi', baslangic: { yil: 2026, ay: 3 } }], anneAd: { id: 'x1', ad: 'Pamuk', vefat: true, tahmini: true }, yavruAdlari: [{ id: 'x2', ad: 'Cimcime' }] },
-    { id: 'k5', turId: 'lepistes', ad: 'Pembe', cinsiyet: { deger: 'disi' }, evre: 'genc', hat: 'ozel', esIds: ['k1'], gelisTarihi: BUGUN, gorsel: { fotoId: 'a' }, gorselAcik: { fotoId: 'acik', yapayZeka: true } },
+    { id: 'k1', turId: 'lepistes', ad: 'Çok Uzun İsimli Gökkuşağı Balığı', cesit: 'Elektro Blue', cinsiyet: { deger: 'erkek', tahmini: true }, evre: 'yetiskin', gelis: 'alinma', gelisTarihi: { yil: 2026, ay: 5, tahmini: true }, yerId: 'y1', esIds: ['k2', 'k5'], esAdlari: [{ id: 'x9', ad: 'Gökçe' }], yildiz: true, renkDesen: 'Yılan derisi desenli', saglik: [{ tarih: { yil: 2026, ay: 8, gun: 2 }, metin: 'Kuyruğunda küçük bir yırtık vardı, iyileşti.' }], gorsel: { fotoId: 'a', yapayZeka: true }, orijinal: { fotoId: 'c', tarih: { yil: 2026, ay: 5, gun: 12 } }, galeri: [{ fotoId: 'b', tarih: { yil: 2026, ay: 9 } }] },
+    { id: 'k2', turId: 'lepistes', ad: 'Ayla', nereden: 'Eski Akvaryumcu', cinsiyet: { deger: 'disi' }, hat: 'ozel', esId: 'k1', gelisTarihi: BUGUN, gorsel: { fotoId: 'b' }, hastaliklar: [{ id: 's1', baslik: 'Beyaz benek', suruyor: true, baslangic: BUGUN, belirtiler: 'Küçük beyaz noktalar', tedaviBilinmiyor: true, fotolar: [{ fotoId: 'c' }] }, { id: 's2', baslik: 'Kuyruk erimesi', baslangic: { yil: 2026, ay: 3 } }], anneAd: { id: 'x1', ad: 'Pamuk', vefat: true, tahmini: true }, yavruAdlari: [{ id: 'x2', ad: 'Cimcime' }] },
+    { id: 'k5', turId: 'lepistes', ad: 'Pembe', nereden: 'Eski Akvaryumcu', cinsiyet: { deger: 'disi' }, evre: 'genc', hat: 'ozel', esIds: ['k1'], gelisTarihi: BUGUN, gorsel: { fotoId: 'a' }, gorselAcik: { fotoId: 'acik', yapayZeka: true } },
     { id: 'k3', turId: 'lepistes', evre: 'yavru', gelis: 'dogum', anneId: { deger: 'k2', tahmini: true } },
-    { id: 'k4', turId: 'lepistes', ad: 'Işık', gelisTarihi: { yil: 2025, ay: 3, gun: 12 }, gorsel: { fotoId: 'a' }, hastaliklar: [{ id: 's3', baslik: 'Mantar', baslangic: { yil: 2026, ay: 10, gun: 20 } }], vefat: { tarih: { yil: 2026, ay: 11, gun: 4 }, saglikId: 's3', sebep: { deger: 'Mantar', tahmini: true } } },
+    { id: 'k4', turId: 'lepistes', ad: 'Işık', yerId: 'y1', gelisTarihi: { yil: 2025, ay: 3, gun: 12 }, gorsel: { fotoId: 'a' }, hastaliklar: [{ id: 's3', baslik: 'Mantar', baslangic: { yil: 2026, ay: 10, gun: 20 } }], vefat: { tarih: { yil: 2026, ay: 11, gun: 4 }, saglikId: 's3', sebep: { deger: 'Mantar', tahmini: true } } },
   ],
-  gruplar: [{ id: 'g1', turId: 'neon', adet: 24, gorsel: { fotoId: 'c' } }],
+  gruplar: [
+    { id: 'g1', turId: 'neon', adet: 24, gorsel: { fotoId: 'c' } },
+    { id: 'g2', turId: 'neon', ad: 'Neon Kardinal', gorsel: { fotoId: 'a' }, alimlar: [{ id: 'a', yerId: 'y1', adet: 4, tarih: { yil: 2026, ay: 8 } }, { id: 'b', adet: 3 }], kayiplar: [{ id: 'k', adet: 1, tarih: { yil: 2026, ay: 12 }, sebep: { deger: 'Yaşlılık', tahmini: true }, alimId: 'a' }, { id: 'l', adet: 1, tarih: BUGUN }] },
+    { id: 'g3', turId: 'karides', ad: 'Kiraz', cesit: 'Kırmızı', hat: 'yari-renkli', alimlar: [{ id: 'a', adet: 5 }], kayiplar: [{ id: 'k', adet: 5 }] },
+  ],
+  yerler: [{ id: 'y1', ad: 'Çok Uzun Adlı Mahalle Akvaryumcusu', not: 'Köşedeki dükkan.' }, { id: 'y2', ad: 'Çok Uzun Adlı Mahalle Akvaryumcusu' }],
   bitkiler: [{ id: 'b1', ad: 'Java eğreltisi', bilimselAd: 'Microsorum pteropus', konum: 'orta', isik: 'az', gorsel: { fotoId: 'c' } }],
   gunluk: [
     { id: 'n1', tur: 'su', tarih: { yil: 2026, ay: 12, gun: 28 }, litre: 20, metin: 'Filtre süngeri de yıkandı.', fotolar: [{ fotoId: 'b' }] },
@@ -33,9 +38,9 @@ const VERI = {
   olaylar: [{ id: 'o1', tarih: { yil: 2024, ay: 6 }, baslik: 'Kuruluş', metin: 'İlk su dolduruldu.' }, { id: 'o2', tarih: { yil: 2025 }, baslik: 'İlk lepistesler' }],
   ayarlar: [{ id: 'site', hikaye: 'Küçük bir cam kutuyla başladı.', sahip: 'Deneme Sahibi', kurulus: { yil: 2024, ay: 6, gun: 1 } }],
 }
-const DOLU = ['/', '/baliklar', '/baliklar/lepistes', '/bitkiler', '/gunluk', '/duyurular', '/guncellemeler', '/guncellemeler/1.0.0', '/ayarlar', '/kart/k1', '/kart/k2', '/kart/k4', '/kart/k5', '/kart/g1', '/kart/b1', '/olmayan',
-  '/yonetim', '/yonetim/liste/kartlar', '/yonetim/turler', '/yonetim/ana-sayfa', '/yonetim/kullanicilar', '/yonetim/cop', '/yonetim/yedek',
-  '/yonetim/duzenle/kart/k2', '/yonetim/duzenle/kart/k4', '/yonetim/duzenle/gunluk/n1', '/yonetim/ekle/grup', '/yonetim/ekle/bitki', '/yonetim/ekle/duyuru']
+const DOLU = ['/', '/baliklar', '/baliklar/lepistes', '/bitkiler', '/gunluk', '/duyurular', '/guncellemeler', '/guncellemeler/1.0.0', '/ayarlar', '/kart/k1', '/kart/k2', '/kart/k4', '/kart/k5', '/kart/g1', '/kart/g2', '/kart/g3', '/kart/b1', '/olmayan',
+  '/yonetim', '/yonetim/liste/kartlar', '/yonetim/turler', '/yonetim/yerler', '/yonetim/ana-sayfa', '/yonetim/kullanicilar', '/yonetim/cop', '/yonetim/yedek',
+  '/yonetim/duzenle/kart/k2', '/yonetim/duzenle/kart/k4', '/yonetim/duzenle/gunluk/n1', '/yonetim/ekle/grup', '/yonetim/duzenle/grup/g2', '/yonetim/ekle/bitki', '/yonetim/ekle/duyuru']
 const BOS = ['/', '/baliklar', '/bitkiler', '/gunluk', '/duyurular', '/yonetim/ekle/kart']
 
 async function olc(s) {
@@ -53,7 +58,7 @@ async function olc(s) {
       scrollTo(0, kok.scrollHeight)
       const k = (e) => e?.getBoundingClientRect()
       const ust = (a, b) => a && b && a.width && b.width && a.left < b.right && b.left < a.right && a.top < b.bottom - 1 && b.top < a.bottom - 1
-      for (const c of ['.alt-menu', '.ekle-dugmesi', '.form-altlik']) for (const son of document.querySelectorAll('.alt-bilgi > *')) if (ust(k(son), k(document.querySelector(c)))) r.push(`alt bilgi ${c} altında`)
+      for (const c of ['.alt-menu', '.ekle-dugmesi', '.form-altlik']) for (const son of document.querySelectorAll('.alt-bilgi p > span, .alt-bilgi a')) if (ust(k(son), k(document.querySelector(c)))) r.push(`alt bilgi ${c} altında`)
       const cubuk = document.querySelector('.form-altlik')
       if (cubuk && k(cubuk).top < k(cubuk.previousElementSibling).bottom) r.push('çubuk son alanı kapatıyor')
       scrollTo(0, 0)
@@ -72,6 +77,24 @@ async function olc(s) {
       const a = document.createRange()
       a.selectNodeContents(e)
       if (new Set([...a.getClientRects()].map((k) => Math.round(k.top))).size > 1) r.push(`bölünen kelime ${m}`)
+    }
+    // Kısa bilgi, satırda yer varken bölünmez.
+    for (const e of alan.querySelectorAll('.alanlar > :not(.genis) > dd')) {
+      const dl = e.closest('.alanlar')
+      for (const y of [e, ...e.querySelectorAll('a,button')]) {
+        const a = document.createRange()
+        a.selectNodeContents(y)
+        if (y === e && e.querySelector('a,button,ul')) continue
+        // Yalnızca yazıya bakılır; yanındaki küçük simge başka hizadadır.
+        const yazi = document.createTreeWalker(y, NodeFilter.SHOW_TEXT)
+        const ustler = new Set()
+        while (yazi.nextNode()) { const b = document.createRange(); b.selectNodeContents(yazi.currentNode); for (const k of b.getClientRects()) ustler.add(Math.round(k.top)) }
+        if (ustler.size < 2) continue
+        y.style.whiteSpace = 'nowrap'
+        const en = a.getBoundingClientRect().width
+        y.style.whiteSpace = ''
+        if (en <= dl.clientWidth) r.push(`gereksiz bölünme ${y.textContent.slice(0, 40)}`)
+      }
     }
     // Metin kontrastı (WCAG AA). Görsel ve parıltı üstündekiler ayrıca tema renkleriyle ölçülür.
     const c = document.createElement('canvas').getContext('2d', { willReadFrequently: true })

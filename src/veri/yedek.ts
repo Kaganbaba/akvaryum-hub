@@ -43,11 +43,12 @@ export async function yedekCoz(dosya: Blob): Promise<CozulmusYedek> {
   } catch {
     throw new Error('Bu dosya okunamadı. Akvaryum yedeği olduğundan emin ol.')
   }
-  if (icerik.bicim !== BICIM || !TABLOLAR.every((t) => Array.isArray(icerik.veri?.[t])))
+  if (icerik.bicim !== BICIM || !TABLOLAR.every((t) => Array.isArray(icerik.veri?.[t]) || (t === 'yerler' && icerik.veri && !icerik.veri.yerler)))
     throw new Error('Bu dosya bir akvaryum yedeği değil.')
   if (icerik.surum > SURUM) throw new Error('Bu yedek sitenin daha yeni bir sürümünden alınmış.')
   return {
-    veri: icerik.veri,
+    // Yerler sonradan eklendi; önceki yedeklerde yoktur.
+    veri: { ...icerik.veri, yerler: icerik.veri.yerler ?? [] },
     tarih: icerik.tarih,
     foto(id, boy) {
       const b = tek(`fotolar/${id}-${boy}.jpg`)

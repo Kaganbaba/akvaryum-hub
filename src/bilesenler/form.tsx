@@ -1,6 +1,7 @@
 import { ArrowLeft, ArrowRight, Camera, Crop, ImagePlus, LoaderCircle, Trash2 } from 'lucide-react'
 import { useId, useState, type ReactNode } from 'react'
 import { kartAdi, turkceSirala } from '../alan/kurallar'
+import { gorunen } from '../alan/turAyari'
 import { ayAdi, bugun, type EsnekTarih } from '../alan/tarih'
 import type { FotoRef, Kart } from '../alan/tipler'
 import { useVeri } from '../veri/Baglam'
@@ -139,7 +140,7 @@ export function KartSec({ deger, degis, uygun, adla, ad, bos = 'Seçilmedi' }: G
       <option value="">{bos}</option>
       {adla && <option value={ADLA}>Kartı yok, yalnızca adını yazacağım</option>}
       {silinmis && <option value={silinmis.id}>{kartAdi(silinmis, ham.turler)} (çöp kutusunda)</option>}
-      {liste.map((k) => <option key={k.id} value={k.id}>{kartAdi(k, v.turler)}{k.ad && k.cesit ? `, ${k.cesit}` : ''}{k.vefat ? ' (vefat etti)' : ''}</option>)}
+      {liste.map((k) => <option key={k.id} value={k.id}>{kartAdi(k, v.turler)}{k.ad && gorunen(k, v.turler).cesit ? `, ${k.cesit}` : ''}{k.vefat ? ' (vefat etti)' : ''}</option>)}
     </select>
   )
 }

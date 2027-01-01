@@ -134,7 +134,7 @@ service cloud.firestore {
 
     match /{tablo}/{id} {
       function icerik() {
-        return tablo in ['turler', 'kartlar', 'gruplar', 'bitkiler', 'gunluk', 'duyurular', 'olaylar', 'ayarlar', 'fotolar'];
+        return tablo in ['turler', 'kartlar', 'gruplar', 'bitkiler', 'gunluk', 'duyurular', 'olaylar', 'ayarlar', 'fotolar', 'yerler'];
       }
       allow read: if icerik() && izinli();
       allow create: if icerik() && admin() && request.resource.data.id == id;

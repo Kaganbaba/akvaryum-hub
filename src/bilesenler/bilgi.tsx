@@ -9,11 +9,11 @@ export function Bolum({ baslik, children }: { baslik: string; children: ReactNod
   )
 }
 
-/** `yanYana`: dar ekranda da iki sütun kalır. */
-export const Alanlar = ({ yanYana, children }: { yanYana?: boolean; children: ReactNode }) => <dl className={`grid min-w-0 gap-x-8 gap-y-4 ${yanYana ? 'grid-cols-2' : 'sm:grid-cols-2'}`}>{children}</dl>
+/** İki sütun; sığmayan bilgi bölünmek yerine sağa uzar. `yanYana`: dar ekranda da iki sütun kalır. */
+export const Alanlar = ({ yanYana, children }: { yanYana?: boolean; children: ReactNode }) => <dl className={`alanlar ${yanYana ? 'yan-yana' : ''}`}>{children}</dl>
 
 export const Alan = ({ ad, genis, children }: { ad: string; genis?: boolean; children?: ReactNode }) => (
-  <div className={`min-w-0 ${genis ? 'sm:col-span-2' : ''}`}>
+  <div className={genis ? 'genis' : undefined}>
     <dt className="text-[0.95rem] text-yazi2">{ad}</dt>
     <dd className="text-lg leading-snug whitespace-pre-line">{children || '-'}</dd>
   </div>

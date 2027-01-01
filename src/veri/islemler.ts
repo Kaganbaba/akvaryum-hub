@@ -1,11 +1,14 @@
+import { grupHatalari, grupHazirla, grupSayisi } from '../alan/grup'
+import { gunlukTasi } from '../alan/gunluk'
 import {
-  copKalanGun, ebeveynAlani, etiketSecimi, esAdListesi, esIdleri, esleriDuzenle, kaliciSilme, kartAdi, kartHatalari, kartHazirla, kayittakiFotolar, kullanilanFotolar, olumMetni, saglikKayitlari, yavrulariDuzenle,
+  copKalanGun, ebeveynAlani, etiketSecimi, esAdListesi, esIdleri, esleriDuzenle, grupOlumMetni, kaliciSilme, kartAdi, kartHatalari, kartHazirla, kayittakiFotolar, kullanilanFotolar, olumMetni, saglikKayitlari, yavrulariDuzenle,
 } from '../alan/kurallar'
 import { simdiIso as simdi } from '../alan/saat'
 import { bugun } from '../alan/tarih'
 import {
-  yeniKayit, type Degisiklik, type Duyuru, type GunlukKaydi, type Kart, type Kayit, type SaglikKaydi, type TabloAdi, type Tablolar, type Vefat, type Veri,
+  yeniId, yeniKayit, type Degisiklik, type Duyuru, type Grup, type GunlukKaydi, type Kart, type Kayip, type Kayit, type SaglikKaydi, type TabloAdi, type Tablolar, type Vefat, type Veri, type Yer,
 } from '../alan/tipler'
+import { yerKullaniliyor, yerleriYaz, type Parca } from '../alan/yer'
 import type { Depo } from './depo'
 
 export interface Yayin {
@@ -57,13 +60,20 @@ export function islemlerOlustur({ depo, oku, yazildi, taslakFotolari, duyuruldu 
     if (eski) await fotolariTemizle(kayittakiFotolar(eski))
   }
 
+  /** Formda eklenen yerlerden yalnızca kullanılanlar kayıtla birlikte yazılır. */
+  const yeniYerYaz = (yerler: Yer[], kullanilan: (string | undefined)[]): Degisiklik[] =>
+    yerler.filter((y) => kullanilan.includes(y.id) && !oku().yerler.some((x) => x.id === y.id)).map((koy) => ({ tablo: 'yerler', koy }))
+
   const olumKaydi = (id: string) => oku().gunluk.find((g) => g.olumKartId === id && !g.silindi)
 
   /** Otomatik yazılan ölüm metni; önceki sürüm sebep yokken yalnızca ilk cümleyi yazıyordu. */
   const otomatikMi = (metin: string | undefined, kart: Kart, v: Veri) => metin === olumMetni(kart, v.turler) || metin === `${kartAdi(kart, v.turler)} vefat etti.`
 
+  const olumGunlugu = (k: Kart, v: Veri): GunlukKaydi =>
+    ({ ...yeniKayit(), tur: 'olum', tarih: k.vefat!.tarih ?? bugun(), metin: olumMetni(k, v.turler), kartIds: [k.id], olumKartId: k.id })
+
   /** `yavrular` verilirse kartı olan yavruların bağlantıları da ona göre düzenlenir. */
-  async function kartKaydet(kart: Kart, yayin: Yayin = {}, yavrular?: string[]) {
+  async function kartKaydet(kart: Kart, yayin: Yayin = {}, yavrular?: string[], yeniYerler: Yer[] = []) {
     const v = oku()
     const eski = v.kartlar.find((k) => k.id === kart.id)
     const an = simdi()
@@ -82,7 +92,9 @@ export function islemlerOlustur({ depo, oku, yazildi, taslakFotolari, duyuruldu 
     const d: Degisiklik[] = [
       { tablo: 'kartlar', koy: yeni },
       ...[...digerleri.values()].map((koy): Degisiklik => ({ tablo: 'kartlar', koy })),
-      ...yayinlar(yayin),
+      ...yeniYerYaz(yeniYerler, [yeni.yerId]),
+      // Ölmüş olarak eklenen balık katılım diye duyurulmaz, günlüğe yalnızca ölümü düşer.
+      ...(!eski && yeni.vefat ? [{ tablo: 'gunluk', koy: olumGunlugu(yeni, v) } as Degisiklik] : yayinlar(yayin)),
     ]
     // Ölüm bilgisi düzeltilirse günlükteki otomatik kayıt da düzelir; elle değiştirilen metne dokunulmaz.
     const olum = olumKaydi(kart.id)
@@ -99,9 +111,34 @@ export function islemlerOlustur({ depo, oku, yazildi, taslakFotolari, duyuruldu 
     if (eski) await fotolariTemizle(kayittakiFotolar(eski))
   }
 
+  const grupOlumKaydi = (grupId: string, kayipId: string) => oku().gunluk.find((g) => g.olumKartId === grupId && g.kayipId === kayipId && !g.silindi)
+
+  const grupDenetle = (g: Grup) => {
+    const hatalar = grupHatalari(g, oku().yerler)
+    if (hatalar.length) throw new Error(hatalar.join(' '))
+    return grupHazirla(g)
+  }
+
+  async function grupKaydet(grup: Grup, yayin: Yayin = {}, yeniYerler: Yer[] = []) {
+    const v = oku()
+    const eski = v.gruplar.find((g) => g.id === grup.id)
+    const an = simdi()
+    // Kayıplar formda değişmez; form açıkken eklenen kayıp silinmesin diye kayıttaki alınır.
+    const yeni = { ...grupDenetle({ ...grup, kayiplar: eski ? eski.kayiplar : grup.kayiplar }), olusturma: eski ? eski.olusturma : an, guncelleme: an }
+    // Grubun adı değişince günlükteki otomatik kayıtlar da değişir; elle yazılana dokunulmaz.
+    const gunlukler = (eski?.kayiplar ?? []).flatMap((k): Degisiklik[] => {
+      const g = grupOlumKaydi(yeni.id, k.id)
+      const metin = grupOlumMetni(yeni, k, v.turler)
+      return g && g.metin !== metin && g.metin === grupOlumMetni(eski!, k, v.turler) ? [{ tablo: 'gunluk', koy: { ...g, metin } }] : []
+    })
+    await yaz([{ tablo: 'gruplar', koy: yeni }, ...yeniYerYaz(yeniYerler, (yeni.alimlar ?? []).map((a) => a.yerId)), ...gunlukler, ...yayinlar(yayin)])
+    if (eski) await fotolariTemizle(kayittakiFotolar(eski))
+  }
+
   return {
     kaydet,
     kartKaydet,
+    grupKaydet,
     fotolariTemizle,
 
     /** Kart silinmez, Anısına'ya geçer; eş ve aile bağlantıları kalır, günlüğe ölüm kaydı düşer. */
@@ -114,10 +151,7 @@ export function islemlerOlustur({ depo, oku, yazildi, taslakFotolari, duyuruldu 
       if (hatalar.length) throw new Error(hatalar.join(' '))
       await yaz([
         { tablo: 'kartlar', koy: yeni },
-        {
-          tablo: 'gunluk',
-          koy: { ...yeniKayit(), tur: 'olum', tarih: vefat.tarih ?? bugun(), metin: olumMetni(yeni, v.turler), kartIds: [id], olumKartId: id },
-        },
+        { tablo: 'gunluk', koy: olumGunlugu(yeni, v) },
       ])
     },
 
@@ -130,6 +164,38 @@ export function islemlerOlustur({ depo, oku, yazildi, taslakFotolari, duyuruldu 
         { tablo: 'kartlar', koy: { ...kart, vefat: undefined, guncelleme: simdi() } },
         ...(olum ? [{ tablo: 'gunluk', koy: { ...olum, silindi: simdi() } } as Degisiklik] : []),
       ])
+    },
+
+    /** Gruptan ölenler: sayı azalır, günlüğe kayıt düşer. Kart yerinde kalır. Kaybın kimliğini döndürür. */
+    async grupVefat(id: string, kayip: Omit<Kayip, 'id'>) {
+      const v = oku()
+      const grup = v.gruplar.find((g) => g.id === id)
+      if (!grup) throw new Error('Bu grup bulunamadı.')
+      if (grupSayisi(grup) === undefined) throw new Error('Önce grubun adedini yazmalısın.')
+      const k: Kayip = { ...kayip, id: yeniId() }
+      const yeni = { ...grupDenetle({ ...grup, kayiplar: [...(grup.kayiplar ?? []), k] }), guncelleme: simdi() }
+      await yaz([
+        { tablo: 'gruplar', koy: yeni },
+        { tablo: 'gunluk', koy: { ...yeniKayit(), tur: 'olum', tarih: k.tarih ?? bugun(), metin: grupOlumMetni(yeni, k, v.turler), kartIds: [id], olumKartId: id, kayipId: k.id } },
+      ])
+      return k.id
+    },
+
+    /** Kayıp geri alınır: sayı artar, günlükteki kaydı çöp kutusuna gider. */
+    async kayipGeriAl(id: string, kayipId: string) {
+      const grup = oku().gruplar.find((g) => g.id === id)
+      if (!grup?.kayiplar?.some((k) => k.id === kayipId)) return
+      const olum = grupOlumKaydi(id, kayipId)
+      await yaz([
+        { tablo: 'gruplar', koy: { ...grupHazirla({ ...grup, kayiplar: grup.kayiplar.filter((k) => k.id !== kayipId) }), guncelleme: simdi() } },
+        ...(olum ? [{ tablo: 'gunluk', koy: { ...olum, silindi: simdi() } } as Degisiklik] : []),
+      ])
+    },
+
+    /** Günü belirsiz günlük kaydının ay içindeki yerini değiştirir. */
+    async gunlukTasi(id: string, hedefId: string, yon: 'ust' | 'alt') {
+      const g = gunlukTasi(oku().gunluk.filter((x) => !x.silindi), id, hedefId, yon)
+      if (g) await yaz([{ tablo: 'gunluk', koy: { ...g, guncelleme: simdi() } }])
     },
 
     /** Yalnızca adı yazılı akrabaya görselsiz kart açar ve bağlantıyı o karta çevirir. */
@@ -158,7 +224,48 @@ export function islemlerOlustur({ depo, oku, yazildi, taslakFotolari, duyuruldu 
       await yaz([{ tablo: 'kartlar', koy: yeni }, { tablo: 'kartlar', koy: k }])
     },
 
+    async yerKaydet(y: Yer) {
+      const ad = y.ad.trim()
+      if (!ad) throw new Error('Yerin adını yazmalısın.')
+      await kaydet('yerler', { ...y, ad, not: y.not?.trim() || undefined })
+    },
+
+    /** Eski yazıları yerlere bağlar; listedeki her satır ayrı bir yer olur. */
+    async yerBagla(liste: { ad: string; parcalar: Parca[] }[]) {
+      const an = simdi()
+      const yerler = liste.map((l) => ({ yer: { ...yeniKayit(), ad: l.ad } as Yer, parcalar: l.parcalar }))
+      await yaz([
+        ...yerler.map(({ yer }): Degisiklik => ({ tablo: 'yerler', koy: yer })),
+        ...yerleriYaz(oku(), an, (kayitId, alimId, yerId) => (yerId ? undefined : yerler.find((y) => y.parcalar.some((p) => p.kayitId === kayitId && p.alimId === alimId))?.yer.id)),
+      ])
+    },
+
+    /** Kaynağa bağlı her şey (çöptekiler de) hedefe geçer, kaynak çöp kutusuna gider. */
+    async yerBirlestir(kaynakId: string, hedefId: string) {
+      const v = oku()
+      const bul = (id: string) => v.yerler.find((y) => y.id === id && !y.silindi)
+      const [kaynak, hedef] = [bul(kaynakId), bul(hedefId)]
+      if (!kaynak || !hedef || kaynak === hedef) throw new Error('Birleştirilecek yer bulunamadı.')
+      const an = simdi()
+      await yaz([
+        ...yerleriYaz(v, an, (_, __, yerId) => (yerId === kaynakId ? hedefId : undefined)),
+        ...(kaynak.not ? [{ tablo: 'yerler', koy: { ...hedef, not: [hedef.not, kaynak.not].filter(Boolean).join('\n'), guncelleme: an } } as Degisiklik] : []),
+        { tablo: 'yerler', koy: { ...kaynak, silindi: an } },
+      ])
+    },
+
+    /** Kartı ya da grubun o yerden alımlarını başka yere taşır; hedef yoksa aynı adla yeni yer açılır. */
+    async yerTasi(kayitId: string, yerId: string, hedefId?: string) {
+      const v = oku()
+      const yeni: Yer | undefined = hedefId ? undefined : { ...yeniKayit(), ad: v.yerler.find((y) => y.id === yerId)!.ad }
+      await yaz([
+        ...(yeni ? [{ tablo: 'yerler', koy: yeni } as Degisiklik] : []),
+        ...yerleriYaz(v, simdi(), (id, _, y) => (id === kayitId && y === yerId ? (hedefId ?? yeni!.id) : undefined)),
+      ])
+    },
+
     async sil(tablo: TabloAdi, id: string, yayin: Yayin = {}) {
+      if (tablo === 'yerler' && yerKullaniliyor(oku(), id)) throw new Error('Bu yere bağlı balık var (çöp kutusu dahil). Önce başka yere taşı ya da yeri birleştir.')
       const k = (oku()[tablo] as Kayit[]).find((x) => x.id === id)
       if (k) await yaz([{ tablo, koy: { ...k, silindi: simdi() } } as Degisiklik, ...yayinlar(yayin)])
     },

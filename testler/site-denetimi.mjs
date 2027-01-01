@@ -18,7 +18,11 @@ const kaydet = (s) => s.getByRole('button', { name: 'Kaydet', exact: true }).cli
 const sec = (s, ad) => s.getByRole('button', { name: ad, exact: true }).click()
 const kart = (s, ad) => s.locator('article a', { hasText: ad })
 const pencere = (s, ad) => s.getByRole('dialog', { name: ad })
-const nufusSayisi = async (s) => (await metin(s, 'h1 + p')).split('\n')[0]
+/** Tür sekmelerindeki sayıların toplamı; hiçbirinde sayı yoksa '-'. */
+const nufusSayisi = async (s) => {
+  const l = (await s.getByLabel('Türler').locator('a span').allInnerTexts()).filter((x) => x !== '-')
+  return l.length ? String(l.reduce((a, b) => a + Number(b), 0)) : '-'
+}
 
 async function kartEkle(s, { ad, tur = 'Lepistes', oncesi } = {}) {
   await s.goto(KOK + '/yonetim/ekle/kart')
@@ -39,7 +43,8 @@ const bolumler = {
     assert.equal(await s.locator('article').count(), 0, 'site boş açılmalı')
     assert.equal(await nufusSayisi(s), '-')
 
-    await s.getByRole('link', { name: 'İlk balığını ekle' }).click()
+    await s.getByRole('link', { name: 'İlk balığını ekle' }).waitFor()
+    await s.goto(KOK + '/yonetim/ekle/kart')
     await kaydet(s)
     await s.getByText('Tür seçmelisin.').waitFor()
     await sec(s, 'Lepistes')
@@ -324,7 +329,7 @@ const bolumler = {
     const s = await ac({ acceptDownloads: true })
     await s.goto(KOK + '/yonetim/turler')
     await sec(s, 'Tür ekle')
-    await s.getByLabel('Adı').fill('Tetra')
+    await s.getByLabel('Adı', { exact: true }).fill('Tetra')
     await pencere(s, 'Tür ekle').getByRole('button', { name: 'Kaydet' }).click()
     await s.goto(KOK + '/yonetim/ekle/grup')
     await sec(s, 'Tetra')
@@ -361,7 +366,8 @@ const bolumler = {
     await alan(s, 'Kuruluş').getByLabel('Ay').selectOption('12')
     await alan(s, 'Kuruluş').getByLabel('Gün').selectOption('31')
     await sec(s, 'Alt bilgiyi kaydet')
-    await s.locator('footer').getByText('Kuruluş: 31 Ara 2024').waitFor()
+    await s.locator('footer').getByText('31 Aralık 2024', { exact: true }).waitFor()
+    assert.doesNotMatch(await metin(s, 'footer'), /Kuruluş/)
     await s.locator('footer').getByText(`© 2024-${new Date().getFullYear()} Deniz Kaya. Tüm hakları saklıdır.`).waitFor()
     await s.getByLabel('Metin', { exact: true }).fill('Bir cam kutuyla başladı.')
     await sec(s, 'Hikâyeyi kaydet')
@@ -641,14 +647,28 @@ const bolumler = {
     await s.waitForURL(/#\/baliklar\/lepistes$/)
     await s.getByRole('heading', { level: 3, name: 'Yetişkinler' }).waitFor()
     await s.goto(KOK + '/baliklar')
-    await s.getByRole('heading', { level: 2, name: 'Neonlar' }).waitFor()
-    assert.deepEqual(await s.locator('main h2, main h3').allInnerTexts(), ['Lepistesler', 'Yetişkinler', 'Gençler', 'Karidesler', 'Neonlar', 'Anısına'])
-    assert.deepEqual(await s.locator('article .font-baslik.text-xl').allInnerTexts(), ['Taze', 'Eski', 'Civan', 'Sürü', 'Parla'], 'en son gelen en üstte')
+    // Sayfa lepisteslerle açılır, arama bütün türlere bakar, sekme aramayı kapatır
+    await s.getByRole('heading', { level: 2, name: 'Lepistesler' }).waitFor()
+    assert.deepEqual(await s.locator('main h2, main h3').allInnerTexts(), ['Lepistesler', 'Yetişkinler', 'Gençler', 'Anısına'])
+    assert.deepEqual(await s.locator('article .font-baslik.text-xl').allInnerTexts(), ['Taze', 'Eski', 'Civan'], 'en son gelen en üstte')
+    assert.equal(await s.getByRole('main').getByText(/^Tümü$|toplam canlı/).count(), 0)
+    const secili = s.getByLabel('Türler').locator('[aria-current]')
+    assert.match(await secili.innerText(), /^Lepistesler/)
+    await s.getByLabel('Kartlarda ara').fill('r')
+    await kart(s, 'Parla').waitFor()
+    await kart(s, 'Sürü').waitFor()
+    assert.equal(await secili.count(), 0)
+    await s.getByLabel('Türler').getByRole('link', { name: /^Neonlar/ }).click()
+    await kart(s, 'Sürü').waitFor({ state: 'detached' })
+    assert.equal(await s.getByLabel('Kartlarda ara').inputValue(), '')
     const yazi = async (ad) => (await kart(s, ad).locator('.kart-yazi').innerText()).split('\n')
-    assert.deepEqual(await yazi('Taze'), ['Taze', 'Dişi, Lepistes', '3 gün önce geldi'])
     assert.deepEqual(await yazi('Parla'), ['Parla', 'Neon', 'Akvaryumda doğdu'])
+    assert.equal(await s.locator('article:has(.yeni-etiketi)').count(), 1)
+    await s.goto(KOK + '/baliklar')
+    await kart(s, 'Taze').waitFor()
+    assert.deepEqual(await yazi('Taze'), ['Taze', 'Dişi, Lepistes', '3 gün önce geldi'])
     assert.match((await yazi('Civan'))[2], /^1 yıl.* önce geldi \(Tahmini\)$/)
-    assert.deepEqual(await s.locator('article:has(.yeni-etiketi) .font-baslik.text-xl').allInnerTexts(), ['Taze', 'Parla'])
+    assert.deepEqual(await s.locator('article:has(.yeni-etiketi) .font-baslik.text-xl').allInnerTexts(), ['Taze'])
     assert.equal(await s.locator('.ozel-tur').count(), 1)
     // Menü çizgisi tektir ve seçili sayfanın altına kayar
     const cizgi = () => s.evaluate(() => { const c = document.querySelector('.menu-cizgisi').getBoundingClientRect(), a = document.querySelector('[aria-label="Ana menü"] [aria-current]').getBoundingClientRect(); return Math.abs(c.left - a.left - 14) < 1 && Math.abs(c.right - a.right + 14) < 1 })
@@ -1075,6 +1095,312 @@ const bolumler = {
     await sec(y, 'Profil menüsü')
     await y.locator('#profil-menusu').getByText('Çıkış yap').waitFor()
     assert.deepEqual([await oneri(y).count(), await y.getByText('Uygulamayı yükle').count()], [0, 0])
+  },
+
+  async turler() {
+    const s = await ac()
+    await s.goto(KOK + '/')
+    await doldur(s, { kartlar: [{ id: 'n', turId: 'neon', ad: 'Parla', cinsiyet: { deger: 'erkek' }, evre: 'genc', hat: 'ozel', esAdlari: [{ id: 'x', ad: 'Gizlieş' }] }, { id: 'k', turId: 'karides', ad: 'Kiraz', cesit: 'Kırmızı', hat: 'seffaf' }] })
+    await s.reload()
+    const basliklar = () => s.locator('dialog dt').allInnerTexts()
+    await s.goto(KOK + '/kart/n')
+    await kartAdi(s).waitFor()
+    const neon = await basliklar()
+    assert.deepEqual(neon.filter((x) => /Cinsiyet|Evre|Hat|Eş|Anne|Baba/.test(x)), [])
+    assert.ok(neon.includes('Çeşidi'))
+    assert.equal(await s.locator('dialog').getByText(/Aile|Gizlieş|Özel tür/).count(), 0)
+    await s.goto(KOK + '/kart/k')
+    await s.locator('#kart-adi', { hasText: 'Kiraz' }).waitFor()
+    const dd = (ad) => s.locator('dialog dt', { hasText: ad }).first().locator('+ dd')
+    assert.deepEqual([await dd(/^Renk$/).innerText(), await dd('Hat türü').innerText()], ['Kırmızı', 'Şeffaf'])
+
+    // Form türe göre değişir, gizli bilgi kayıtta kalır
+    await s.goto(KOK + '/yonetim/duzenle/kart/n')
+    await s.getByLabel('Çeşidi', { exact: true }).fill('Kardinal')
+    assert.deepEqual([await alan(s, 'Cinsiyeti').count(), await alan(s, 'Evresi').count(), await alan(s, 'Hat türü').count(), await s.getByRole('heading', { name: 'Aile' }).count()], [0, 0, 0, 0])
+    await kaydet(s)
+    await dd('Çeşidi').getByText('Kardinal').waitFor()
+    const n = await s.evaluate(async () => { const { YerelDepo } = await import('/testler/sahte/yerelDepo.ts'); return (await new YerelDepo().oku()).kartlar.find((k) => k.id === 'n') })
+    assert.deepEqual([n.cinsiyet.deger, n.evre, n.hat, n.esAdlari[0].ad], ['erkek', 'genc', 'ozel', 'Gizlieş'])
+    await s.goto(KOK + '/yonetim/ekle/kart')
+    await sec(s, 'Karides')
+    await s.getByLabel('Renk', { exact: true }).waitFor()
+    assert.deepEqual(await alan(s, 'Hat türü').getByRole('button').allInnerTexts(), ['Renkli', 'Yarı renkli', 'Farklı renkli', 'Şeffaf', 'Siyah'])
+
+    // Yönetim: seçili hat silinemez, alan açılıp kapanır, yeni türde de sorulur
+    await s.goto(KOK + '/yonetim/turler')
+    await s.locator('main li', { hasText: 'Karides' }).getByRole('button', { name: 'Düzenle' }).click()
+    const p = pencere(s, 'Türü düzenle')
+    await p.getByRole('button', { name: 'Şeffaf: kaldır' }).click()
+    await s.getByText(/“Şeffaf” 1 kartta seçili/).waitFor()
+    await p.getByRole('button', { name: 'Siyah: kaldır' }).click()
+    await p.getByLabel('1. seçenek', { exact: true }).fill('Tam renkli')
+    await p.getByLabel('Evresi').uncheck()
+    if (process.env.RESIM) await s.screenshot({ path: process.env.RESIM + '/tur-penceresi.png' })
+    await kaydet(s)
+    await p.waitFor({ state: 'detached' })
+    await sec(s, 'Tür ekle')
+    await pencere(s, 'Tür ekle').getByLabel('Adı', { exact: true }).fill('Ahtapot')
+    await pencere(s, 'Tür ekle').getByLabel('Hat türü').check()
+    await kaydet(s)
+    await s.getByText('en az bir seçenek').waitFor()
+    await sec(s, 'Seçenek ekle')
+    await pencere(s, 'Tür ekle').getByLabel('1. seçenek', { exact: true }).fill('Benekli')
+    await kaydet(s)
+    await pencere(s, 'Tür ekle').waitFor({ state: 'detached' })
+    await s.goto(KOK + '/yonetim/ekle/kart?tur=karides')
+    await s.reload()
+    await sec(s, 'Karides')
+    assert.deepEqual([await alan(s, 'Hat türü').getByRole('button').allInnerTexts(), await alan(s, 'Evresi').count()], [['Tam renkli', 'Yarı renkli', 'Farklı renkli', 'Şeffaf'], 0])
+    await sec(s, 'Ahtapot')
+    assert.deepEqual(await alan(s, 'Hat türü').getByRole('button').allInnerTexts(), ['Benekli'])
+  },
+
+  async gruplar() {
+    const s = await ac({ en: 360, boy: 740, hasTouch: true, isMobile: true })
+    await s.goto(KOK + '/yonetim/ekle/grup')
+    await sec(s, 'Neon')
+    await s.getByLabel('Adı', { exact: true }).fill('Neon Kardinal')
+    const alim = (n) => s.getByRole('group', { name: `${n}. alım` })
+    await alim(1).getByLabel('Nereden alındı').fill('Mavi Köşe')
+    await alim(1).getByRole('button', { name: 'Yeni yer olarak ekle' }).click()
+    await alim(1).getByLabel('Adet').fill('4')
+    await alim(1).getByLabel('Yıl').selectOption('2026')
+    await alim(1).getByLabel('Ay', { exact: true }).selectOption('8')
+    await sec(s, 'Alım ekle')
+    await alim(2).getByLabel('Adet').fill('2')
+    await s.getByText('Toplam: 6').waitFor()
+    if (process.env.RESIM) await s.screenshot({ path: process.env.RESIM + '/grup-formu.png', fullPage: true })
+    await kaydet(s)
+    await kartAdi(s).waitFor()
+    await s.locator('dialog li', { hasText: 'Mavi Köşe' }).getByText('· 4 adet · Ağustos 2026').waitFor()
+    await s.locator('dialog li', { hasText: 'Kaynağı bilinmiyor' }).getByText('· 2 adet').waitFor()
+    const toplam = s.locator('dialog dt', { hasText: 'Toplam sayı' }).locator('+ dd')
+    assert.equal(await toplam.innerText(), '6')
+
+    const olen = async (adet, oncesi) => {
+      await s.locator('dialog').getByRole('button', { name: 'Vefat etti' }).click()
+      const p = pencere(s, 'Vefat etti')
+      await p.getByLabel('Kaç tanesi öldü').fill(String(adet))
+      await oncesi?.(p)
+      await p.getByRole('button', { name: 'Kaydet' }).click()
+      return p
+    }
+    const p = await olen(9)
+    await s.getByText('fazla olamaz').waitFor()
+    await p.getByLabel('Kaç tanesi öldü').fill('1')
+    await p.getByLabel('Ölüm sebebi').fill('Yaşlılık')
+    await p.getByLabel('Hangi alımdan').selectOption({ index: 1 })
+    if (process.env.RESIM) await s.screenshot({ path: process.env.RESIM + '/grup-vefat.png' })
+    await p.getByRole('button', { name: 'Kaydet' }).click()
+    await p.waitFor({ state: 'detached' })
+    await s.locator('dialog').getByText('Toplam 1 kayıp').waitFor()
+    assert.equal(await toplam.innerText(), '5')
+    if (process.env.RESIM) { await s.getByText('Toplam 1 kayıp').scrollIntoViewIfNeeded(); await s.screenshot({ path: process.env.RESIM + '/grup-kart.png' }) }
+    await s.goto(KOK + '/gunluk')
+    await s.getByText('Neon Kardinal vefat etti (1 adet). Sebep: Yaşlılık.').waitFor()
+    await s.locator('main li').getByRole('link', { name: 'Neon Kardinal' }).waitFor()
+
+    // Hem yaşayanlarda hem Anısına'da tek kart
+    await s.goto(KOK + '/baliklar/neon')
+    await kart(s, '5 adet').waitFor()
+    assert.equal(await nufusSayisi(s), '5')
+    assert.match(await metin(s, '.anisina-bolum article'), /Neon Kardinal\s+1 kayıp, Neon/)
+    await kart(s, '5 adet').click()
+    await olen(5)
+    await s.locator('dialog dd', { hasText: 'Hepsi vefat etti' }).waitFor()
+    assert.equal(await s.locator('dialog').getByRole('button', { name: 'Vefat etti' }).count(), 0)
+    await s.goto(KOK + '/baliklar/neon')
+    await s.locator('.anisina-bolum').getByText('6 kayıp, Neon').waitFor()
+    assert.deepEqual([await s.locator('article').count(), await nufusSayisi(s)], [1, '0'])
+
+    // Kaybı geri alma
+    await kart(s, '6 kayıp').click()
+    await s.locator('dialog li', { hasText: 'Sebep: Bilinmiyor' }).getByRole('button', { name: 'Geri al' }).click()
+    await s.locator('dialog').getByText('Toplam 1 kayıp').waitFor()
+    assert.equal(await toplam.innerText(), '5')
+    await s.goto(KOK + '/gunluk')
+    await s.getByText('Neon Kardinal vefat etti (1 adet)').waitFor()
+    assert.equal(await s.locator('main li h3').count(), 1)
+  },
+
+  async eklerkenVefat() {
+    const s = await ac({ en: 360, boy: 740, hasTouch: true, isMobile: true })
+    const durum = (ad) => alan(s, 'Durumu').getByRole('button', { name: ad }).click()
+    await kartEkle(s, {
+      ad: 'Inci',
+      oncesi: async () => {
+        await s.getByLabel('Duyuru yayınla').check()
+        await durum('Vefat etti')
+        assert.equal(await s.getByLabel('Duyuru yayınla').count(), 0)
+        await alan(s, 'Ölüm tarihi').getByLabel('Yıl').selectOption('2026')
+        await alan(s, 'Ölüm tarihi').getByLabel('Ay', { exact: true }).selectOption('11')
+        await alan(s, 'Ölüm tarihi').getByLabel('Gün').selectOption('')
+        await alan(s, 'Ölüm tarihi').getByLabel('Tahmini').check()
+        await sec(s, 'Elle yaz')
+        await s.getByLabel('Sebep', { exact: true }).fill('Yaşlılık')
+        await durum('Yaşıyor')
+        assert.equal(await alan(s, 'Ölüm tarihi').count(), 0)
+        await durum('Vefat etti')
+        await alan(s, 'Ölüm tarihi').getByLabel('Yıl').selectOption('2026')
+        await alan(s, 'Ölüm tarihi').getByLabel('Ay', { exact: true }).selectOption('11')
+        await alan(s, 'Ölüm tarihi').getByLabel('Gün').selectOption('')
+        await sec(s, 'Elle yaz')
+        await s.getByLabel('Sebep', { exact: true }).fill('Yaşlılık')
+        if (process.env.RESIM) await s.screenshot({ path: process.env.RESIM + '/eklerken-vefat.png', fullPage: true })
+      },
+    })
+    await s.goto(KOK + '/baliklar')
+    await s.locator('.anisina-bolum article', { hasText: 'Inci' }).waitFor()
+    await s.goto(KOK + '/duyurular')
+    await s.getByText('Henüz duyuru yok').waitFor()
+    await s.goto(KOK + '/')
+    await s.getByText('Inci vefat etti. Sebep: Yaşlılık.').waitFor()
+    await s.getByText('Kasım 2026', { exact: true }).waitFor()
+    await s.getByRole('link', { name: 'Tümünü gör: olaylar' }).click()
+    await s.getByText('Inci vefat etti. Sebep: Yaşlılık.').waitFor()
+    assert.equal(await s.locator('main li h3').count(), 1)
+  },
+
+  async yerler() {
+    const s = await ac({ en: 360, boy: 740, hasTouch: true, isMobile: true })
+    await s.goto(KOK + '/')
+    await doldur(s, {
+      kartlar: [
+        ...['Ada', 'Boncuk', 'Ceviz'].map((ad) => ({ id: ad, turId: 'lepistes', ad, nereden: 'Mavi Köşe', ...(ad === 'Boncuk' && { vefat: {} }) })),
+        { id: 'Defne', turId: 'lepistes', ad: 'Defne', nereden: 'Yeşil Köşe' },
+      ],
+    })
+    await s.goto(KOK + '/yonetim')
+    await s.reload()
+    await s.getByText('0 yer, 2 eski yazı onayını bekliyor').waitFor()
+    await s.goto(KOK + '/kart/Ada')
+    await s.locator('dialog').getByText('Mavi Köşe').waitFor()
+    await s.goto(KOK + '/yonetim/yerler')
+    const soru = s.getByRole('group', { name: 'Mavi Köşe: aynı yer mi?' })
+    await soru.getByLabel('Ceviz').uncheck()
+    if (process.env.RESIM) await s.screenshot({ path: process.env.RESIM + '/yer-sorusu.png', fullPage: true })
+    await soru.getByRole('button', { name: 'İşaretliler aynı yer' }).click()
+    await soru.waitFor({ state: 'detached' })
+    await sec(s, 'Hepsini ayrı yer olarak ekle')
+    const satirlar = async () => (await s.locator('main li > span:first-child').allInnerTexts()).map((x) => x.split('\n').slice(0, 2).join(' · ')).sort()
+    await s.getByText('Henüz yer listesinde olmayanlar').waitFor({ state: 'detached' })
+    assert.deepEqual(await satirlar(), ['Mavi Köşe · Ada, Boncuk', 'Mavi Köşe · Ceviz', 'Yeşil Köşe · Defne'])
+
+    // Formda: seçilmeden kaydedilmez; var olan seçilir ya da aynı adla ayrı yer açılır
+    const liste = s.getByRole('list', { name: 'Kayıtlı yerler' })
+    await kartEkle(s, {
+      ad: 'Elma',
+      oncesi: async () => {
+        await s.getByLabel('Nereden alındı').fill('mavi')
+        await kaydet(s)
+        await s.getByText('listeden seç').first().waitFor()
+        assert.equal(await liste.getByRole('button').count(), 3)
+        if (process.env.RESIM) { await liste.scrollIntoViewIfNeeded(); await s.screenshot({ path: process.env.RESIM + '/yer-secme.png' }) }
+        await liste.getByRole('button', { name: /Ada, Boncuk/ }).click()
+      },
+    })
+    await kartEkle(s, {
+      ad: 'Fidan',
+      oncesi: async () => {
+        await s.getByLabel('Nereden alındı').fill('Mavi Köşe')
+        await liste.getByRole('button', { name: 'Yeni yer olarak ekle' }).click()
+        await s.getByText('Taslak kaydedildi').waitFor()
+        await s.waitForTimeout(350)
+        await s.reload()
+        await alan(s, 'Nereden alındı').getByText('Yeni yer', { exact: true }).waitFor()
+      },
+    })
+
+    // Kartta yerin penceresi
+    await s.goto(KOK + '/baliklar')
+    await kart(s, 'Elma').click()
+    await s.locator('dialog').getByRole('button', { name: 'Mavi Köşe' }).click()
+    const p = pencere(s, 'Mavi Köşe')
+    assert.deepEqual((await p.getByRole('link').allInnerTexts()).map((x) => x.trim()), ['Ada', 'Boncuk', 'Elma'])
+    assert.equal(await p.locator('li', { hasText: 'Boncuk' }).getByLabel('vefat etti').count(), 1)
+    assert.equal(await p.locator('img').count(), 0)
+    if (process.env.RESIM) { await s.waitForTimeout(400); await s.screenshot({ path: process.env.RESIM + '/yer-penceresi.png' }) }
+    await p.getByRole('link', { name: 'Ada' }).click()
+    await s.locator('#kart-adi', { hasText: 'Ada' }).waitFor()
+    await p.waitFor({ state: 'detached' })
+
+    // Yönetim: ad değiştirme, not, taşıma, birleştirme
+    await s.goto(KOK + '/yonetim/yerler')
+    const satir = (ad) => s.locator('main li', { hasText: ad })
+    await satir('Ada, Boncuk, Elma').getByRole('button', { name: /düzenle/ }).click()
+    let d = pencere(s, 'Yeri düzenle')
+    await d.getByLabel('Adı', { exact: false }).first().fill('Turuncu Köşe')
+    await d.getByLabel('Kısa not').fill('Köşedeki')
+    if (process.env.RESIM) { await s.waitForTimeout(400); await s.screenshot({ path: process.env.RESIM + '/yer-duzenle.png' }) }
+    await d.getByRole('button', { name: 'Kaydet' }).click()
+    await d.waitFor({ state: 'detached' })
+    await satir('Turuncu Köşe').getByText('Köşedeki').waitFor()
+    await satir('Turuncu Köşe').getByRole('button', { name: /düzenle/ }).click()
+    await d.getByLabel('Elma: başka yere taşı').selectOption({ label: 'Yeşil Köşe · Defne' })
+    await d.getByLabel('Elma: başka yere taşı').waitFor({ state: 'detached' })
+    await d.getByLabel('Birleştirilecek yer').selectOption({ label: 'Mavi Köşe · Ceviz' })
+    await d.getByRole('button', { name: 'Birleştir', exact: true }).click()
+    await d.waitFor({ state: 'detached' })
+    assert.deepEqual(await satirlar(), ['Mavi Köşe · Ada, Boncuk, Ceviz', 'Mavi Köşe · Fidan', 'Yeşil Köşe · Defne, Elma'])
+    await satir('Defne').getByRole('button', { name: /sil/ }).click()
+    await s.getByText('Bu yere bağlı balık var').waitFor()
+    await sec(s, 'Yer ekle')
+    await pencere(s, 'Yer ekle').getByLabel('Adı', { exact: false }).first().fill('Boş Yer')
+    await pencere(s, 'Yer ekle').getByRole('button', { name: 'Kaydet' }).click()
+    await satir('Boş Yer').getByRole('button', { name: /sil/ }).click()
+    await satir('Boş Yer').waitFor({ state: 'detached' })
+    await s.goto(KOK + '/yonetim/cop')
+    await s.getByRole('main').getByText('Boş Yer').waitFor()
+    await s.getByRole('main').getByText('Turuncu Köşe').waitFor()
+  },
+
+  async gunlukSirasi() {
+    const yil = new Date().getFullYear() - 1
+    const k = (id, gun, ek) => ({ id, tur: 'not', metin: id, tarih: { yil, ay: 10, gun }, ...ek })
+    const veri = { gunluk: [k('yirmi', 20), k('on', 10), k('birinci'), k('ikinci'), k('yalnizyil', undefined, { tarih: { yil } })] }
+    const sira = (s) => s.locator('main li p.max-w-prose').allInnerTexts()
+    const bekle = (s, l) => s.waitForFunction((l) => [...document.querySelectorAll('main li p.max-w-prose')].map((e) => e.innerText).join() === l, l.join()).catch(async () => assert.deepEqual(await sira(s), l))
+
+    const s = await ac()
+    await s.goto(KOK + '/')
+    await doldur(s, veri)
+    await s.goto(KOK + '/gunluk')
+    await s.reload()
+    await bekle(s, ['yirmi', 'on', 'birinci', 'ikinci', 'yalnizyil'])
+    await s.getByText(`Ekim ${yil}`, { exact: true }).nth(2).waitFor()
+    assert.equal(await s.locator('main li', { hasText: 'ikinci' }).getByText(/önce/).count(), 0, 'günü belirsizde süre yazmaz')
+    assert.equal(await s.locator('main li', { hasText: 'yirmi' }).getByText(/önce/).count(), 1)
+    const tutamak = (ad) => s.locator('main li', { hasText: ad }).getByRole('button', { name: /sürükleyerek/ })
+    assert.deepEqual([await tutamak('yirmi').count(), await tutamak('birinci').count()], [0, 1])
+    await tutamak('ikinci').dragTo(s.locator('main li', { hasText: 'on' }).first(), { targetPosition: { x: 200, y: 8 } })
+    await bekle(s, ['yirmi', 'ikinci', 'on', 'birinci', 'yalnizyil'])
+    await tutamak('birinci').focus()
+    await s.keyboard.press('ArrowUp')
+    await bekle(s, ['yirmi', 'ikinci', 'birinci', 'on', 'yalnizyil'])
+    if (process.env.RESIM) await s.screenshot({ path: process.env.RESIM + '/gunluk-sira-1280.png' })
+    await s.reload()
+    await bekle(s, ['yirmi', 'ikinci', 'birinci', 'on', 'yalnizyil'])
+    // Üye aynı sırayı görür, düğmeleri görmez
+    await s.evaluate(() => sessionStorage.setItem('sahte.oturum', 'uye@ornek.test'))
+    await s.reload()
+    await bekle(s, ['yirmi', 'ikinci', 'birinci', 'on', 'yalnizyil'])
+    assert.equal(await s.getByRole('button', { name: /taşı/ }).count(), 0)
+
+    const t = await ac({ en: 360, boy: 740, hasTouch: true, isMobile: true })
+    await t.goto(KOK + '/')
+    await doldur(t, veri)
+    await t.goto(KOK + '/gunluk')
+    await t.reload()
+    const satir = t.locator('main li', { hasText: 'ikinci' })
+    await satir.getByRole('button', { name: /yukarı taşı/ }).tap()
+    await bekle(t, ['yirmi', 'on', 'ikinci', 'birinci', 'yalnizyil'])
+    await satir.getByRole('button', { name: /yukarı taşı/ }).tap()
+    await bekle(t, ['yirmi', 'ikinci', 'on', 'birinci', 'yalnizyil'])
+    await satir.getByRole('button', { name: /aşağı taşı/ }).tap()
+    await bekle(t, ['yirmi', 'on', 'ikinci', 'birinci', 'yalnizyil'])
+    assert.ok(await t.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    if (process.env.RESIM) await t.screenshot({ path: process.env.RESIM + '/gunluk-sira-360.png', fullPage: true })
   },
 
   async klavye() {

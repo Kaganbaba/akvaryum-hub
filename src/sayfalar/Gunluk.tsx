@@ -1,11 +1,13 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
+import { gunlukSirasi } from '../alan/gunluk'
 import { ekleYolu } from '../alan/ogeler'
 import { tarihAnahtari, tarihYaz } from '../alan/tarih'
 import { GUNLUK_TURU, type GunlukKaydi, type GunlukTuru } from '../alan/tipler'
 import { Belir } from '../bilesenler/Belir'
 import { BosDurum } from '../bilesenler/Durumlar'
-import { GUNLUK_SIMGE, GunlukSatiri, sonGunluk } from '../bilesenler/GunlukSatiri'
+import { GunlukListesi } from '../bilesenler/GunlukListesi'
+import { GUNLUK_SIMGE } from '../bilesenler/GunlukSatiri'
 import { useOturum } from '../giris/Oturum'
 import { useVeri } from '../veri/Baglam'
 
@@ -21,7 +23,7 @@ export function Gunluk() {
     const k = tarihAnahtari(g.tarih).replace(/(-00)+$/, '')
     return (!bas || k >= bas.slice(0, k.length)) && (!son || k <= son.slice(0, k.length))
   }
-  const liste = sonGunluk(v.gunluk.filter((g) => (!turler.length || turler.includes(g.tur)) && aralikta(g)), (g) => tarihAnahtari(g.tarih))
+  const liste = gunlukSirasi(v.gunluk.filter((g) => (!turler.length || turler.includes(g.tur)) && aralikta(g)))
   const aylar = Map.groupBy(liste, (g) => tarihYaz({ yil: g.tarih.yil, ay: g.tarih.ay })!)
   const temizle = () => { setTurler([]); setBas(''); setSon('') }
 
@@ -51,7 +53,7 @@ export function Gunluk() {
       {[...aylar].map(([ay, kayitlar]) => (
         <Belir key={ay} className="grid gap-x-10 pb-12 md:grid-cols-[13rem_1fr]">
           <h2 className="mb-4 text-2xl md:sticky md:top-6 md:self-start md:pt-5">{ay}</h2>
-          <ul className="min-w-0">{kayitlar.map((g) => <GunlukSatiri key={g.id} kayit={g} />)}</ul>
+          <GunlukListesi kayitlar={kayitlar} />
         </Belir>
       ))}
       {!liste.length && (v.gunluk.length ? <BosDurum baslik="Bu seçime uyan kayıt yok" /> : (

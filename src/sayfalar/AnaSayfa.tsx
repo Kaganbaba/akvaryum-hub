@@ -2,8 +2,10 @@ import { ArrowRight } from 'lucide-react'
 import { Link } from 'react-router'
 import { goster, toplamCanli, turSayisi, yetiskinOzeti } from '../alan/kurallar'
 import { ekleYolu, type Oge } from '../alan/ogeler'
-import { isodan, tarihAnahtari, tarihYaz } from '../alan/tarih'
-import type { GunlukTuru } from '../alan/tipler'
+import { turAyari } from '../alan/turAyari'
+import { gunlukSirasi } from '../alan/gunluk'
+import { isodan, siraAnahtari, tarihYaz } from '../alan/tarih'
+import type { GunlukKaydi, GunlukTuru } from '../alan/tipler'
 import { GUNCELLEMELER } from '../ayarlar/guncellemeler'
 import { SITE } from '../ayarlar/site'
 import { Belir } from '../bilesenler/Belir'
@@ -12,12 +14,16 @@ import { BosDurum } from '../bilesenler/Durumlar'
 import { ElYazisi } from '../bilesenler/ElYazisi'
 import { Foto } from '../bilesenler/Foto'
 import { SurumEtiketi } from '../bilesenler/Guncelleme'
-import { GunlukSatiri, sonGunluk } from '../bilesenler/GunlukSatiri'
+import { GunlukSatiri } from '../bilesenler/GunlukSatiri'
 import { Sure } from '../bilesenler/Sure'
 import { useOturum } from '../giris/Oturum'
 import cizim from '../varlik/lepistes-erkek.webp'
 import { useVeri } from '../veri/Baglam'
 import { duyuruSirasi } from './Duyurular'
+
+const Tumu = ({ yol, ad }: { yol: string; ad: string }) => (
+  <Link to={yol} aria-label={`Tümünü gör: ${ad}`} className="mt-1 inline-flex min-h-11 items-center gap-1.5 font-semibold text-vurgu hover:underline">Tümünü gör <ArrowRight size={16} /></Link>
+)
 
 const ANA_TUR = 'lepistes'
 
@@ -40,7 +46,7 @@ function Kapak() {
 }
 
 function Bakim({ tur, ad }: { tur: GunlukTuru; ad: string }) {
-  const son = sonGunluk(useVeri().v.gunluk.filter((g) => g.tur === tur), (g) => tarihAnahtari(g.tarih))[0]
+  const son = gunlukSirasi(useVeri().v.gunluk.filter((g) => g.tur === tur))[0] as GunlukKaydi | undefined
   return (
     <p className="py-2">
       <span className="block text-lg text-yazi2">{ad}</span>
@@ -69,11 +75,12 @@ export function AnaSayfa() {
   const { admin } = useOturum()
   const turler = [...v.turler].sort((a, b) => a.sira - b.sira)
   const lepistes = turler.find((t) => t.id === ANA_TUR)
+  const { alanlar } = turAyari(lepistes)
   const ozet = yetiskinOzeti(v, ANA_TUR)
   const yildizli = v.kartlar.filter((k) => k.yildiz && !k.vefat).map((kayit): Oge => ({ tablo: 'kartlar', kayit }))
   const duyurular = duyuruSirasi(v.duyurular).slice(0, 3)
-  const gunluk = sonGunluk(v.gunluk, (g) => tarihAnahtari(g.tarih)).slice(0, 5)
-  const olaylar = [...v.olaylar].sort((a, b) => tarihAnahtari(a.tarih).localeCompare(tarihAnahtari(b.tarih)))
+  const gunluk = gunlukSirasi(v.gunluk).slice(0, 3)
+  const olaylar = [...v.olaylar].sort((a, b) => siraAnahtari(a.tarih).localeCompare(siraAnahtari(b.tarih)))
   const hikaye = v.ayarlar[0]?.hikaye
 
   return (
@@ -88,7 +95,11 @@ export function AnaSayfa() {
               <span className="block font-baslik text-7xl leading-none font-medium sm:text-8xl">{goster(ozet.yetiskin)}</span>
               <span className="mt-3 block text-xl transition-colors duration-250 group-hover:text-vurgu">{lepistes.ad}</span>
               <span className="block text-yazi2">
-                Yetişkin. Erkek {goster(ozet.erkek)}, dişi {goster(ozet.disi)}{ozet.genc ? `, genç ${ozet.genc}` : ''}, yavru {goster(ozet.yavru)}
+                {alanlar.includes('evre') && 'Yetişkin. '}
+                {[
+                  ...(alanlar.includes('cinsiyet') ? [`erkek ${goster(ozet.erkek)}`, `dişi ${goster(ozet.disi)}`] : []),
+                  ...(alanlar.includes('evre') ? [ozet.genc && `genç ${ozet.genc}`, `yavru ${goster(ozet.yavru)}`] : []),
+                ].filter(Boolean).join(', ').replace(/^./, (h) => h.toLocaleUpperCase('tr'))}
               </span>
             </Link>
           )}
@@ -134,10 +145,12 @@ export function AnaSayfa() {
               ))}
             </ul>
           ) : <BosDurum baslik="Henüz duyuru yok" />}
+          {duyurular.length > 0 && <Tumu yol="/duyurular" ad="duyurular" />}
         </div>
         <div>
           <h2 className="baslik-2 mb-6">Son olaylar</h2>
           {gunluk.length ? <ul>{gunluk.map((g) => <GunlukSatiri key={g.id} kayit={g} kisa />)}</ul> : <BosDurum baslik="Günlük henüz boş" />}
+          {gunluk.length > 0 && <Tumu yol="/gunluk" ad="olaylar" />}
         </div>
       </Belir>
 

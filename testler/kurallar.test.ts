@@ -4,11 +4,15 @@ import {
   cogulYap, degisiklikleriUygula, dosyaAdi, esAdListesi, esIdleri, esTekrari, etiketSecimi, etkinVeri, gelisYazisi, goster, kartHatalari, katilimMetni, kayittakiFotolar, olumKaydi, olumSebebi, saglikDurumu, saglikKayitlari, tahminYaz, toplamCanli,
   turSayisi, yasBilgisi, yavrulari, yeniMi, yetiskinOzeti,
 } from '../src/alan/kurallar'
+import { alimYaz, grupAlimlari, grupBitti, grupHatalari, grupSayisi, kayipSayisi } from '../src/alan/grup'
+import { bekleyenYerler, yerBalikAdlari, yerBaliklari, yerEksik } from '../src/alan/yer'
+import { gunlukSirasi } from '../src/alan/gunluk'
+import { gorunen, hatAdi, turAyari } from '../src/alan/turAyari'
 import { basHarfler, kisiRengi, RENK_SAYISI, yeniRenk } from '../src/alan/kisi'
 import { kacirilanlar, okunmamislar, surumFarki } from '../src/alan/okunma'
 import { farkiAyarla, simdi as suAn } from '../src/alan/saat'
-import { anOnceYaz, aralikYaz, denBeri, gunBasligi, gunOnceYaz, isodan, kesinOnce, tarihSaatYaz, tarihYaz } from '../src/alan/tarih'
-import { yeniKayit, type Grup, type Kart, type Veri } from '../src/alan/tipler'
+import { anOnceYaz, aralikYaz, denBeri, gunBasligi, gunOnceYaz, isodan, kesinOnce, siraAnahtari, tarihSaatYaz, tarihYaz } from '../src/alan/tarih'
+import { yeniKayit, type Grup, type GunlukKaydi, type Kart, type Tur, type Veri, type Yer } from '../src/alan/tipler'
 import { GUNCELLEMELER, type Guncelleme } from '../src/ayarlar/guncellemeler'
 import { islemlerOlustur, type Islemler } from '../src/veri/islemler'
 import { yedekCoz, yedekOlustur, yedekYukle } from '../src/veri/yedek'
@@ -415,6 +419,192 @@ describe('saat, okunmuşluk ve güncellemeler', () => {
       const once = GUNCELLEMELER[n + 1]
       if (once) expect(surumFarki(g.surum, once.surum) > 0 && g.an > once.an).toBe(true)
     })
+  })
+})
+
+describe('türe göre alanlar', () => {
+  const tur = (id: string) => v.turler.find((t) => t.id === id)!
+  it('hazır türlerin alanları, karideste Renk ve hat seçenekleri', () => {
+    const a = (id: string) => [...turAyari(tur(id)).alanlar].sort().join()
+    expect([a('lepistes'), a('neon'), a('copcu'), a('karides')]).toEqual(['aile,cesit,cinsiyet,evre,hat,renkDesen', 'cesit,renkDesen', 'cesit,cinsiyet,evre,renkDesen', 'cesit,cinsiyet,evre,hat,renkDesen'])
+    expect([a('vatoz'), a('salyangoz')]).toEqual([a('copcu'), a('copcu')])
+    expect([turAyari(tur('karides')).cesitAdi, turAyari(tur('karides')).hatlar.map((h) => h.ad)]).toEqual(['Renk', ['Renkli', 'Yarı renkli', 'Farklı renkli', 'Şeffaf', 'Siyah']])
+    expect(turAyari({ ...yeniKayit(), ad: 'Eklenmiş', cogul: '', sira: 9 }).alanlar).toHaveLength(6)
+  })
+  it('gizlenen alan gösterilmez ama kayıtta durur, eski hat seçeneği kaybolmaz', async () => {
+    const dolu = { cinsiyet: { deger: 'erkek' as const }, evre: 'genc' as const, hat: 'melez', cesit: 'Kardinal', anneAd: { id: 'x', ad: 'Anne' } }
+    await i.kartKaydet(kart('n', { turId: 'neon', ...dolu }))
+    expect(gorunen(bul('n'), v.turler)).toMatchObject({ cinsiyet: undefined, evre: undefined, hat: undefined, cesit: 'Kardinal' })
+    expect(bul('n')).toMatchObject(dolu)
+    expect(katilimMetni(bul('n'), v.turler).metin).toBe('Bir neon.')
+    expect([hatAdi(v.turler, { turId: 'karides', hat: 'melez' }), hatAdi(v.turler, { turId: 'karides', hat: 'seffaf' })]).toEqual(['Melez', 'Şeffaf'])
+    await i.kaydet('turler', { ...tur('neon'), alanlar: ['cinsiyet', 'hat'], hatlar: [{ id: 'melez', ad: 'Karışık' }] } as Tur)
+    expect([gorunen(bul('n'), v.turler).cinsiyet, gorunen(bul('n'), v.turler).cesit, hatAdi(v.turler, bul('n'))]).toEqual([{ deger: 'erkek' }, undefined, 'Karışık'])
+  })
+})
+
+describe('grup, alımlar ve kayıplar', () => {
+  const g = () => v.gruplar.find((x) => x.id === 'g')!
+  const agustos = { yil: 2026, ay: 8 }
+  beforeEach(() => i.grupKaydet(grup('g', { ad: 'Neon Kardinal', alimlar: [{ id: 'a', nereden: 'Mavi Köşe', adet: 4, tarih: agustos }, { id: 'b', adet: 2 }, { id: 'bos' }] })))
+  it('toplam alımlardan hesaplanır, boş satır atılır', () => {
+    expect([grupSayisi(g()), turSayisi(v, 'neon'), g().alimlar!.map((a) => alimYaz(a, []))]).toEqual([6, 6, ['Mavi Köşe · 4 adet · Ağustos 2026', 'Kaynağı bilinmiyor · 2 adet']])
+  })
+  it('eski grup kayıpsız yeni yapıya geçer', async () => {
+    const eski = grup('e', { ad: 'Eski', adet: 10, gelisTarihi: { yil: 2025, ay: 3, tahmini: true }, sonSayim: { yil: 2026 }, not: 'Not', evre: 'genc', gorsel: { fotoId: 'f' } })
+    await depo.uygula([{ tablo: 'gruplar', koy: eski }, { tablo: 'gruplar', koy: grup('tarihli', { gelisTarihi: agustos }) }])
+    v = await depo.oku()
+    const e = () => v.gruplar.find((x) => x.id === 'e')!
+    expect([turSayisi(v, 'neon'), grupSayisi(v.gruplar.find((x) => x.id === 'tarihli')!)]).toEqual([16, undefined])
+    await i.grupVefat('e', { adet: 3, tarih: agustos })
+    expect(e()).toMatchObject({ ad: 'Eski', not: 'Not', evre: 'genc', sonSayim: { yil: 2026 }, gorsel: { fotoId: 'f' }, adet: 7, gelisTarihi: eski.gelisTarihi, alimlar: [{ adet: 10, tarih: eski.gelisTarihi }] })
+    expect([grupSayisi(e()), grupAlimlari(e())[0].adet]).toEqual([7, 10])
+  })
+  it('kayıp sayıyı azaltır, günlüğe düşer; geri alınınca ikisi de düzelir', async () => {
+    await i.grupVefat('g', { adet: 1, tarih: { yil: 2026, ay: 12 } })
+    await i.grupVefat('g', { adet: 2, tarih: { yil: 2026, ay: 12, gun: 5 }, sebep: { deger: 'Yaşlılık' }, alimId: 'a' })
+    expect([grupSayisi(g()), kayipSayisi(g()), toplamCanli(v), grupBitti(g())]).toEqual([3, 3, 3, false])
+    const metinler = () => gunlukSirasi(etkinVeri(v).gunluk).map((x) => x.metin)
+    expect(metinler()).toEqual(['Neon Kardinal vefat etti (2 adet). Sebep: Yaşlılık.', 'Neon Kardinal vefat etti (1 adet).'])
+    await i.grupKaydet({ ...g(), ad: 'Kardinal', kayiplar: undefined })
+    expect([metinler()[1], kayipSayisi(g())]).toEqual(['Kardinal vefat etti (1 adet).', 3])
+    await i.kayipGeriAl('g', g().kayiplar![1].id)
+    expect([grupSayisi(g()), metinler()]).toEqual([5, ['Kardinal vefat etti (1 adet).']])
+  })
+  it('sıfıra inen grup biter, yeni alımla yaşayanlara döner', async () => {
+    await i.grupVefat('g', { adet: 6 })
+    expect([grupSayisi(g()), grupBitti(g()), turSayisi(v, 'neon')]).toEqual([0, true, 0])
+    await expect(kur(depo).grupVefat('g', { adet: 1 })).rejects.toThrow('fazla olamaz')
+    await i.grupKaydet({ ...g(), alimlar: [...g().alimlar!, { id: 'c', adet: 3 }] })
+    expect([grupSayisi(g()), grupBitti(g())]).toEqual([3, false])
+  })
+  it('hatalı kayıp kabul edilmez', async () => {
+    const dene = (k: object) => kur(depo).grupVefat('g', { adet: 1, ...k })
+    await expect(dene({ adet: 7 })).rejects.toThrow('fazla olamaz')
+    await expect(dene({ adet: 0 })).rejects.toThrow('Kaç tanesinin')
+    await expect(dene({ adet: 3, alimId: 'b' })).rejects.toThrow('bu alımın')
+    await expect(dene({ alimId: 'a', tarih: { yil: 2026, ay: 7 } })).rejects.toThrow('önce olamaz')
+    await i.grupVefat('g', { adet: 1, alimId: 'b' })
+    expect(grupHatalari({ ...g(), alimlar: g().alimlar!.slice(0, 1) }).join()).toContain('kaldırılamaz')
+  })
+  it('yedekten aynen döner; kalıcı silinince günlükteki bağlantı kalkar, kayıt durur', async () => {
+    await i.grupVefat('g', { adet: 2, alimId: 'a' })
+    const yeni = new YerelDepo(`test-${sayac}-grup`)
+    await yedekYukle(yeni, await yedekCoz(await yedekOlustur(depo, await depo.oku())))
+    const s = await yeni.oku()
+    expect([s.gruplar, s.gunluk, toplamCanli(s)]).toEqual([v.gruplar, v.gunluk, 4])
+    await yeni.kapat()
+    await i.sil('gruplar', 'g')
+    expect(turSayisi(v, 'neon')).toBeUndefined()
+    await i.kaliciSil('gruplar', 'g')
+    expect(v.gunluk).toMatchObject([{ kartIds: [], metin: 'Neon Kardinal vefat etti (2 adet).' }])
+    expect(v.gunluk[0].olumKartId).toBeUndefined()
+  })
+})
+
+describe('günlük sırası', () => {
+  const k = (id: string, ay: number | undefined, gun?: number, n = 0): GunlukKaydi => ({ ...yeniKayit(), id, tur: 'not', tarih: { yil: 2026, ay, gun }, olusturma: `2026-12-31T10:00:0${n}.000Z` })
+  const sira = () => gunlukSirasi(v.gunluk).map((x) => x.id).join(' ')
+  beforeEach(async () => {
+    await depo.uygula([k('g20', 12, 20), k('g10', 12, 10), k('g10b', 12, 10, 1), k('g1', 12, 1, 5), k('x', 12, undefined, 2), k('y', 12, undefined, 3), k('kasim', 11), k('yil', undefined), k('ocak', 1, 1)].map((koy) => ({ tablo: 'gunluk', koy })))
+    v = await depo.oku()
+  })
+  it('günü belirsiz olan ayın 1’i, yalnızca yılı bilinen 1 Ocak sayılır', () => {
+    expect(sira()).toBe('g20 g10b g10 g1 y x kasim ocak yil')
+    expect([siraAnahtari({ yil: 2026, ay: 12 }), siraAnahtari({ yil: 2026 })]).toEqual(['2026-12-01', '2026-01-01'])
+  })
+  it('belirsiz kayıt araya konur, günü belli olanlar yerinden oynamaz', async () => {
+    const t = async (...p: Parameters<Islemler['gunlukTasi']>) => { await i.gunlukTasi(...p); return sira() }
+    expect(await t('x', 'g10b', 'alt')).toBe('g20 g10b x g10 g1 y kasim ocak yil')
+    expect(await t('y', 'x', 'ust')).toBe('g20 g10b y x g10 g1 kasim ocak yil')
+    expect(await t('y', 'x', 'alt')).toBe('g20 g10b x y g10 g1 kasim ocak yil')
+    expect(await t('y', 'g20', 'ust')).toBe('y g20 g10b x g10 g1 kasim ocak yil')
+    expect(await t('x', 'y', 'ust')).toBe('x y g20 g10b g10 g1 kasim ocak yil')
+    expect(await t('x', 'g1', 'alt')).toBe('y g20 g10b g10 g1 x kasim ocak yil')
+    for (const p of [['g10', 'g20', 'ust'], ['x', 'kasim', 'alt'], ['x', 'x', 'ust']] as const) expect(await t(...p)).toBe('y g20 g10b g10 g1 x kasim ocak yil')
+  })
+  it('yeni kayıt ve ay değişikliği sırayı bozmaz', async () => {
+    await i.gunlukTasi('x', 'g10b', 'alt')
+    await i.kaydet('gunluk', { ...k('g15', 12, 15) })
+    expect(sira()).toBe('g20 g15 g10b x g10 g1 y kasim ocak yil')
+    await i.kaydet('gunluk', { ...v.gunluk.find((g) => g.id === 'x')!, tarih: { yil: 2026, ay: 11 } })
+    expect(sira().endsWith('g1 y x kasim ocak yil')).toBe(true)
+  })
+})
+
+describe('alındığı yerler', () => {
+  const yer = (id: string, ad: string, ek: Partial<Yer> = {}): Yer => ({ ...yeniKayit(), id, ad, ...ek })
+  const yerler = () => etkinVeri(v).yerler
+  const g = () => v.gruplar.find((x) => x.id === 'g')!
+  it('yeni yer kartla birlikte yazılır, kullanılmayan yazılmaz; aynı adlılar ayrı kalır', async () => {
+    await i.kartKaydet(kart('a', { ad: 'Ada', yerId: 'y1' }), {}, undefined, [yer('y1', 'Mavi'), yer('bos', 'Mavi')])
+    await i.kartKaydet(kart('b', { ad: 'Boncuk', yerId: 'y2' }), {}, undefined, [yer('y2', 'Mavi')])
+    await i.kartKaydet(kart('c', { ad: 'Can', yerId: 'y1', vefat: {} }))
+    await i.kartKaydet(kart('d', { ad: 'Doğan', yerId: 'y1', gelis: 'dogum' }))
+    await i.grupKaydet(grup('g', { ad: 'Sürü', alimlar: [{ id: 'a', yerId: 'y1', adet: 1 }, { id: 'b', yerId: 'y3', adet: 2 }] }), {}, [yer('y3', 'Yeşil')])
+    expect(yerler().map((y) => y.id).sort()).toEqual(['y1', 'y2', 'y3'])
+    expect(['y1', 'y2', 'y3'].map((id) => yerBalikAdlari(v, id))).toEqual(['Ada, Can, Sürü', 'Boncuk', 'Sürü'])
+    expect(alimYaz(g().alimlar![1], v.yerler)).toBe('Yeşil · 2 adet')
+  })
+  it('seçilmemiş yazı kaydedilmez, değişmeyen eski yazı kalabilir', () => {
+    expect([yerEksik({ nereden: 'x' }), yerEksik({ nereden: 'x' }, { nereden: 'x' }), yerEksik({ yerId: 'y' }), yerEksik({ nereden: ' ' })]).toEqual([true, false, false, false])
+  })
+  it('eski yazılar sorulur, yanıta göre bağlanır, hiçbir şey kaybolmaz', async () => {
+    await depo.uygula([
+      ...[kart('a', { nereden: 'Mavi  Köşe' }), kart('b', { nereden: ' mavi köşe' }), kart('c', { nereden: 'Mavi Köşe' }), kart('d', { nereden: 'Başka', not: 'n' })].map((koy) => ({ tablo: 'kartlar' as const, koy })),
+      { tablo: 'gruplar', koy: grup('g', { alimlar: [{ id: 'x', nereden: 'Mavi Köşe', adet: 3 }, { id: 'y', adet: 1 }], kayiplar: [{ id: 'k', adet: 1, alimId: 'x' }] }) },
+    ])
+    v = await depo.oku()
+    const [baska, mavi] = bekleyenYerler(v)
+    expect([baska.parcalar.length, mavi.parcalar.length, yerler().length]).toEqual([1, 4, 0])
+    await i.yerBagla([{ ad: 'Mavi Köşe', parcalar: mavi.parcalar.filter((p) => p.kayitId !== 'c') }])
+    expect(bekleyenYerler(v).map((x) => x.parcalar.map((p) => p.kayitId))).toEqual([['d'], ['c']])
+    await i.yerBagla(bekleyenYerler(v))
+    expect([bekleyenYerler(v), yerler().length, bul('a').yerId === bul('b').yerId, bul('a').yerId === bul('c').yerId]).toEqual([[], 3, true, false])
+    expect([bul('a').nereden, bul('d').not, g().alimlar![0], g().kayiplar]).toEqual([undefined, 'n', { id: 'x', adet: 3, yerId: bul('a').yerId }, [{ id: 'k', adet: 1, alimId: 'x' }]])
+  })
+  it('ad değişir, birleştirme çöptekileri de taşır, taşıma ve ayırma yalnızca o balığı etkiler', async () => {
+    await i.kartKaydet(kart('a', { yerId: 'y1' }), {}, undefined, [yer('y1', 'Mavi', { not: 'bir' })])
+    await i.kartKaydet(kart('b', { yerId: 'y2' }), {}, undefined, [yer('y2', 'Yeşil', { not: 'iki' })])
+    await i.kartKaydet(kart('c', { yerId: 'y1' }))
+    await i.sil('kartlar', 'c')
+    await expect(kur(depo).sil('yerler', 'y1')).rejects.toThrow('bağlı balık')
+    await expect(kur(depo).yerKaydet(yer('y1', ' '))).rejects.toThrow('adını')
+    await i.yerBirlestir('y1', 'y2')
+    expect([bul('a').yerId, bul('c').yerId, yerler()]).toMatchObject(['y2', 'y2', [{ id: 'y2', ad: 'Yeşil', not: 'iki\nbir' }]])
+    await i.yerTasi('a', 'y2')
+    expect([yerler().map((y) => y.ad), yerBaliklari(v, 'y2').length, bul('a').yerId === 'y2']).toEqual([['Yeşil', 'Yeşil'], 2, false])
+    await i.yerKaydet({ ...yerler().find((y) => y.id === 'y2')!, ad: 'Turuncu' })
+    await i.yerTasi('a', bul('a').yerId!, 'y2')
+    expect(v.yerler.find((y) => y.id === bul('a').yerId)!.ad).toBe('Turuncu')
+  })
+  it('çöp ve yedekle çalışır; yerleri olmayan eski yedek de yüklenir', async () => {
+    await i.yerKaydet(yer('y', 'Mavi'))
+    await i.sil('yerler', 'y')
+    expect(yerler()).toEqual([])
+    await i.geriAl('yerler', 'y')
+    await i.kartKaydet(kart('a', { yerId: 'y' }))
+    const yedek = await yedekCoz(await yedekOlustur(depo, await depo.oku()))
+    const yeni = new YerelDepo(`test-${sayac}-yer`)
+    await yedekYukle(yeni, yedek)
+    expect([(await yeni.oku()).yerler, (await yeni.oku()).kartlar]).toEqual([v.yerler, v.kartlar])
+    const { yerler: _, ...eskiVeri } = await depo.oku()
+    await yedekYukle(yeni, await yedekCoz(await yedekOlustur(depo, eskiVeri as Veri)))
+    expect([(await yeni.oku()).yerler, (await yeni.oku()).kartlar.length]).toEqual([[], 1])
+    await yeni.kapat()
+    await depo.uygula([{ tablo: 'yerler', koy: { ...v.yerler[0], silindi: 'x' } }])
+    v = await depo.oku()
+    await i.kaliciSil('yerler', 'y')
+    expect(bul('a')).toMatchObject({ nereden: 'Mavi' })
+    expect(bul('a').yerId).toBeUndefined()
+  })
+  it('ölmüş olarak eklenen kart yalnızca ölümüyle günlüğe düşer', async () => {
+    const tarih = { yil: 2026, ay: 11, tahmini: true }
+    await i.kartKaydet(kart('a', { ad: 'Ada', vefat: { tarih, sebep: { deger: 'Yaşlılık' } } }), { duyuru: { baslik: 'x' }, gunluk: { tur: 'yeni', tarih, metin: 'x' } })
+    expect(v.duyurular).toEqual([])
+    expect(v.gunluk).toMatchObject([{ tur: 'olum', tarih, olumKartId: 'a', metin: 'Ada vefat etti. Sebep: Yaşlılık.' }])
+    await i.kartKaydet({ ...bul('a'), ad: 'Eda' })
+    expect(v.gunluk).toMatchObject([{ metin: 'Eda vefat etti. Sebep: Yaşlılık.' }])
   })
 })
 

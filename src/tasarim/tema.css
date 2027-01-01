@@ -920,6 +920,41 @@
   .kisi-resmi[data-renk='10'] { --kisi-ton: 0.5 0.08 190; } /* koyu turkuaz */
   .kisi-resmi[data-renk='11'] { --kisi-ton: 0.46 0.035 250; } /* arduvaz */
 
+  /* Kısa bilgiler iki sütundur; yarıya sığmayan bilgi satırın tamamına uzanır, ancak ona da sığmazsa bölünür */
+  .alanlar {
+    --en: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem 2rem;
+    min-width: 0;
+  }
+  .alanlar.yan-yana {
+    --en: calc(50% - 1rem);
+  }
+  @media (min-width: 640px) {
+    .alanlar {
+      --en: calc(50% - 1rem);
+    }
+  }
+  .alanlar > * {
+    min-width: var(--en);
+    max-width: 100%;
+  }
+  .alanlar > .genis {
+    width: 100%;
+  }
+
+  /* Günlükte taşınan kaydın bırakılacağı yer */
+  .gunluk-satiri[data-birak='ust'] {
+    box-shadow: inset 0 3px var(--vurgu);
+  }
+  .gunluk-satiri[data-birak='alt'] {
+    box-shadow: inset 0 -3px var(--vurgu);
+  }
+  .gunluk-satiri[data-tasiniyor] {
+    opacity: 0.45;
+  }
+
   .kayit-bilgisi {
     margin-top: 2.5rem;
     color: #84909b;
@@ -1024,19 +1059,60 @@
     }
   }
 
+  /* Dar ekranda ortalı ve alt alta. Son iki kısa satır + düğmesinin solunda, uzun satır üstünde kalır. */
   .alt-bilgi {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    gap: 0.1rem 2rem;
+    display: grid;
+    justify-items: center;
+    gap: 0.35rem;
+    padding-block: 1.5rem calc(5.6rem + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--cizgi);
     font-size: 0.85rem;
+    text-align: center;
     color: color-mix(in srgb, var(--yazi-2) 88%, var(--zemin));
   }
-  @media (max-width: 639.98px) {
+  .alt-bilgi p > span {
+    display: block;
+    width: fit-content;
+    margin-inline: auto;
+  }
+  .alt-bilgi p > span + i + span {
+    margin-top: 0.35rem;
+  }
+  .alt-bilgi i {
+    display: none;
+  }
+  .alt-bilgi[data-ust='gorunum'] {
+    padding-bottom: calc(8.5rem + env(safe-area-inset-bottom));
+  }
+  @media (min-width: 1024px) {
     .alt-bilgi {
-      flex-direction: column;
+      grid-template-columns: 1fr auto 1fr;
       align-items: center;
-      text-align: center;
+      gap: 2rem;
+      padding-block: 1.75rem;
+    }
+    .alt-bilgi p {
+      grid-column: 2;
+    }
+    .alt-bilgi p > span,
+    .alt-bilgi p > span + i + span,
+    .alt-bilgi i {
+      display: inline;
+      margin: 0;
+      font-style: normal;
+    }
+    .alt-bilgi a {
+      grid-column: 3;
+      justify-self: end;
+    }
+    .alt-bilgi[data-ust='gorunum'] {
+      padding-bottom: 5.25rem;
+    }
+  }
+  /* + düğmesi sağ alt köşededir; geniş ekranda sayfanın dışında kalır */
+  @media (min-width: 1024px) and (max-width: 1439.98px) {
+    .alt-bilgi[data-ust='ekle'] {
+      padding-inline: 4.5rem;
     }
   }
 }

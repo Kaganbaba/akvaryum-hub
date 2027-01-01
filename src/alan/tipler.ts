@@ -25,6 +25,18 @@ export interface Tur extends Kayit {
   ad: string
   cogul: string
   sira: number
+  /** Formda ve kartta görünen alanlar. Boşsa hazır ayar geçerlidir (turAyari). */
+  alanlar?: TurAlani[]
+  /** "Çeşidi" alanının bu türdeki adı. */
+  cesitAdi?: string
+  hatlar?: HatSecenegi[]
+}
+
+/** Türe göre gizlenebilen alanlar. Gizlemek kayıtlı bilgiyi silmez. */
+export type TurAlani = 'cesit' | 'cinsiyet' | 'evre' | 'aile' | 'renkDesen' | 'hat'
+export interface HatSecenegi {
+  id: string
+  ad: string
 }
 
 export type Cinsiyet = 'erkek' | 'disi'
@@ -67,8 +79,6 @@ export interface YeniEtiketi {
   an?: string
 }
 
-export type Hat = 'standart' | 'ozel' | 'melez'
-
 /** Tek tek izlenen bir canlının kartı. Zorunlu alan yalnızca türdür. */
 export interface Kart extends Kayit {
   turId: string
@@ -79,6 +89,8 @@ export interface Kart extends Kayit {
   gelis?: 'alinma' | 'dogum'
   /** Alınma ya da doğum tarihi; hangisi olduğunu `gelis` belirler. */
   gelisTarihi?: EsnekTarih
+  yerId?: string
+  /** Bir yere bağlanmamış eski yazı. */
   nereden?: string
   /** Eşleri; bağlantı iki kartta da durur. Okurken esIdleri kullanılır. */
   esIds?: string[]
@@ -92,7 +104,8 @@ export interface Kart extends Kayit {
   anneAd?: DisBalik
   babaAd?: DisBalik
   yavruAdlari?: DisBalik[]
-  hat?: Hat
+  /** Türün hat seçeneklerinden birinin kimliği. */
+  hat?: string
   renkDesen?: string
   /** Artık gösterilmez, eski kayıtlarda durur. */
   ayirtEdici?: string
@@ -110,14 +123,46 @@ export interface Kart extends Kayit {
   vefat?: Vefat
 }
 
-/** Neon, karides gibi tek tek izlenmeyen canlılar. */
+/** Balıkların alındığı yer. Aynı adda birden fazla olabilir. */
+export interface Yer extends Kayit {
+  ad: string
+  not?: string
+}
+
+/** Grubun bir alışı. Yeri yoksa kaynağı bilinmiyordur. */
+export interface Alim {
+  id: string
+  yerId?: string
+  /** Bir yere bağlanmamış eski yazı. */
+  nereden?: string
+  adet?: number
+  tarih?: EsnekTarih
+}
+
+/** Gruptan ölenler. */
+export interface Kayip {
+  id: string
+  adet: number
+  tarih?: EsnekTarih
+  sebep?: Tahminli<string>
+  alimId?: string
+}
+
+/** Neon, karides gibi tek tek izlenmeyen canlılar. Sayı, alımlardan kayıplar çıkarılarak bulunur (grupSayisi). */
 export interface Grup extends Kayit {
   turId: string
   ad?: string
-  adet?: number
+  cesit?: string
+  renkDesen?: string
+  hat?: string
   evre?: Evre
-  gorsel?: FotoRef
+  /** Boşsa eski biçimdir: tek alım, adet ve gelisTarihi alanlarındadır. */
+  alimlar?: Alim[]
+  kayiplar?: Kayip[]
+  /** Kaydederken hesaplanan toplam ve ilk geliş; sitenin önceki sürümü açık kalmış cihazlar bunları okur. */
+  adet?: number
   gelisTarihi?: EsnekTarih
+  gorsel?: FotoRef
   sonSayim?: EsnekTarih
   not?: string
 }
@@ -146,6 +191,18 @@ export interface GunlukKaydi extends Kayit {
   kartIds?: string[]
   /** Vefat işleminin kendiliğinden eklediği kayıt. */
   olumKartId?: string
+  /** Gruptaki kaybın kimliği; olumKartId grubu gösterir. */
+  kayipId?: string
+  /** Günü belirsiz kaydın elle verilen yeri (alan/gunluk.ts). */
+  yer?: GunlukYeri
+}
+
+/** Ay içindeki yer: `gun` ve `an` üstündeki kaydın sırasıdır, `n` aynı aralıktakileri ayırır. Kaydın ayı değişirse geçersizdir. */
+export interface GunlukYeri {
+  ay: string
+  gun: number
+  an: string
+  n: number
 }
 
 export interface Duyuru extends Kayit {
@@ -195,17 +252,18 @@ export interface Tablolar {
   olaylar: Olay
   ayarlar: SiteAyarlari
   fotolar: FotoBilgisi
+  yerler: Yer
 }
 export type TabloAdi = keyof Tablolar
 export const TABLOLAR: TabloAdi[] = [
-  'turler', 'kartlar', 'gruplar', 'bitkiler', 'gunluk', 'duyurular', 'olaylar', 'ayarlar', 'fotolar',
+  'turler', 'kartlar', 'gruplar', 'bitkiler', 'gunluk', 'duyurular', 'olaylar', 'ayarlar', 'fotolar', 'yerler',
 ]
 export type Veri = { [T in TabloAdi]: Tablolar[T][] }
 export type Degisiklik = { [T in TabloAdi]: { tablo: T; koy: Tablolar[T] } | { tablo: T; sil: string } }[TabloAdi]
 
 export const CINSIYET: Record<Cinsiyet, string> = { erkek: 'Erkek', disi: 'Dişi' }
 export const EVRE: Record<Evre, string> = { yetiskin: 'Yetişkin', genc: 'Genç', yavru: 'Yavru' }
-export const HAT: Record<Hat, string> = { standart: 'Standart', ozel: 'Özel tür', melez: 'Melez' }
+export const HAT: Record<string, string> = { standart: 'Standart', ozel: 'Özel tür', melez: 'Melez' }
 export const GELIS = { alinma: 'Alınma', dogum: 'Doğumla' }
 export const KONUM = { on: 'Ön', orta: 'Orta', arka: 'Arka', yuzen: 'Yüzen' }
 export const ISIK = { az: 'Az', orta: 'Orta', cok: 'Çok' }

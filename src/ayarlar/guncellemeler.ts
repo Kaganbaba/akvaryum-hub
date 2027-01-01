@@ -16,6 +16,22 @@ export interface Guncelleme {
 
 export const GUNCELLEMELER: Guncelleme[] = [
   {
+    surum: '1.3.0',
+    baslik: 'Balıkların nereden geldiği artık tek dokunuşta',
+    an: '2027-01-01T21:14:09Z',
+    ozet: 'Aynı yerden alınan balıkları bir arada gör, gruplardaki değişimi izle.',
+    yeni: [
+      'Kartta alındığı yerin adına basınca oradan gelen bütün balıklar görünüyor.',
+      'Grup kartlarında alımlar ve kayıplar ayrı ayrı yazıyor.',
+    ],
+    iyilestirme: [
+      'Balıklar sayfası lepisteslerle açılıyor, arama bütün türlere bakıyor.',
+      'Kartlarda yalnızca o türe uygun bilgiler görünüyor.',
+      'Ana sayfadaki duyurular ve olaylar kısaldı, hepsi "Tümünü gör" ile açılıyor.',
+    ],
+    duzeltme: ['Günü bilinmeyen olaylarda yalnızca ay ve yıl yazıyor.', 'Uzun isimler satır ortasında bölünmüyor.'],
+  },
+  {
     surum: '1.2.0',
     baslik: 'Site artık uygulama gibi yüklenebiliyor',
     an: '2027-01-01T18:44:01Z',
